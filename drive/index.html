@@ -254,7 +254,7 @@ button.primary:active{transform:translateY(2px);box-shadow:0 1px 0 #c57f00}
       🎲 サイコロをふって日本中の道をドライブ。光ったマスから止まる場所を選べるよ。<br>
       🏁 <b>目的地</b>に一番乗りすると賞金ゲット！<br>
       ⛽ <b>ガソリン</b>は1マス1L。都市かSAに止まると<b>無料で満タン</b>。空になるとガス欠で出張費がかかる！<br>
-      🏪 都市の<b>お店</b>を買うと毎年3月に収益が入る。全部買い占めると2倍！ <b>ガソリンスタンド</b>を持っていると、ライバルが給油するたびに手数料が入り、ガス欠のときは無料でレッカーしてもらえる。<br>
+      🏪 都市の<b>お店</b>を買うと毎年3月に収益が入る。全部買い占めると2倍！ 💎<b>当たり物件</b>はとくに高収益。🚀<b>スタートアップ</b>は最初は赤字だけど、決算で20%の確率で急成長→保有か売却を選べる！ <b>ガソリンスタンド</b>を持っていると、ライバルが給油するたびに手数料が入り、ガス欠のときは無料でレッカーしてもらえる。<br>
       📦 都市で<b>配達の依頼</b>を受けて、名産品を届け先まで運ぶと報酬！<br>
       🚙 地図の<b>🚙マークの都市</b>（カーディーラー）で車を買いかえ！ ワゴン・トラックは荷物をたくさん積める、SUVは雪に強い、スポーツカーはサイコロ+1個！<br>
       🏁 目的地には<b>ぴったりの目</b>で止まらないと到着にならないよ（通りすぎはダメ）<br>
@@ -605,7 +605,7 @@ const owns=(cat,k)=>k==='none'||k==='normal'||k==='default'||PROF.owned.includes
 const ghostIc=()=>GHOSTS[(G&&G.ghostSkin)||PROF.ghost||'default'].ic;
 const PNAMES = ['あなた','CPUたろう','CPUはなこ','CPUじろう'];
 const HAND_MAX = 8;
-const SAVE_KEY = 'nippon-drive-save-v9';
+const SAVE_KEY = 'nippon-drive-save-v10';
 
 /* =========================================================
    マップ生成（固定シードで毎回同じ）
@@ -649,17 +649,25 @@ ROADS.forEach(([an,bn,kind,wps])=>{
   }
   link(prev,b);
 });
+// 当たり物件（価格をはるかに超える収益）
+const JACKPOTS=[['青森','💎本マグロ漁船',20000,200],['石垣','💎黒真珠養殖場',30000,150]];
+// スタートアップ企業：最初は赤字かトントン。決算ごとに20%で急成長
+const STARTUPS=[['東京','🚀AI配車アプリ',8000,-8],['名古屋','🚀空飛ぶクルマ',10000,-10],['大阪','🚀たこ焼きロボット',5000,-6],['札幌','🚀雪かきドローン',5000,-6],
+  ['仙台','🚀培養牛たんラボ',4000,-5],['福岡','🚀屋台フィンテック',4000,-5],['京都','🚀伝統工芸EC',3000,0],['那覇','🚀海ぶどうバイオ',3000,0]];
+const STARTUP_GROW=0.2;
 // 追加のお店とガソリンスタンド（道の数が多い都市ほど高い）
 CITY_NODES.forEach(c=>{
   const n=NODES[c];
   (EXTRA_SHOPS[n.name]||[]).forEach(([nm,p,r])=>{const sid=SHOPS.length;SHOPS.push({id:sid,city:c,name:nm,price:p,rate:boostRate(p,r)});n.shops.push(sid)});
+  JACKPOTS.filter(x=>x[0]===n.name).forEach(([,nm,p,r])=>{const sid=SHOPS.length;SHOPS.push({id:sid,city:c,name:nm,price:p,rate:r,jackpot:true});n.shops.push(sid)});
+  STARTUPS.filter(x=>x[0]===n.name).forEach(([,nm,p,r])=>{const sid=SHOPS.length;SHOPS.push({id:sid,city:c,name:nm,price:p,rate:r,baseRate:r,startup:true});n.shops.push(sid)});
   n.shops.sort((a,b)=>SHOPS[a].price-SHOPS[b].price);
   const deg=EDGES.filter(e=>e.a===c||e.b===c).length;
   const sid=SHOPS.length; SHOPS.push({id:sid,city:c,name:'⛽ガソリンスタンド',price:1500+deg*1500,rate:2,gas:true}); n.shops.push(sid);
   n.gas=sid;
 });
 SHOPS.forEach(s=>s.base=s.price);
-function applyPrices(){SHOPS.forEach(s=>s.price=Math.round(s.base*((G.pm&&G.pm[s.city])||1)/100)*100)}
+function applyPrices(){SHOPS.forEach(s=>{const u=s.startup&&G.su&&G.su[s.id];s.price=Math.round(s.base*(u?u.v:1)*((G.pm&&G.pm[s.city])||1)/100)*100;if(s.startup)s.rate=u?u.r:s.baseRate})}
 const REGIONS={
  '北海道':['稚内','網走','旭川','札幌','帯広','釧路','函館','利尻','紋別','根室','富良野','苫小牧'],
  '東北':['青森','八戸','秋田','盛岡','山形','仙台','福島','いわき','宮古','石巻','酒田','会津若松','郡山'],
@@ -1043,7 +1051,7 @@ function totalAssets(i){const p=G.players[i];let s=p.money+Math.round(CARS[p.car
 function propsOf(i){return Object.keys(G.owner).filter(s=>G.owner[s]===i).map(Number)}
 function monopolyOwner(c){const s=NODES[c].shops;const o=G.owner[s[0]];if(o==null)return -1;return s.every(x=>G.owner[x]===o)?o:-1}
 function yearlyIncome(i){
-  let s=0;for(const sid of propsOf(i)){const sh=SHOPS[sid];s+=sh.price*sh.rate/100*(monopolyOwner(sh.city)===i?2:1)}return Math.round(s)
+  let s=0;for(const sid of propsOf(i)){const sh=SHOPS[sid];s+=sh.price*sh.rate/100*(monopolyOwner(sh.city)===i&&sh.rate>0?2:1)}return Math.round(s)
 }
 function renderHUD(){
   $('#date').textContent=`${G.year}年目 ${G.month}月`;
@@ -1204,7 +1212,7 @@ function clearSave(){try{localStorage.removeItem(SAVE_KEY)}catch(e){}}
 async function startGame(){
   if(!G.started&&G.cpuLv===2) G.players.forEach(p=>{if(!p.human)p.cards.push('nitro','just')});
   $('#title').hidden=true; $('#game').hidden=false;
-  G.pm=G.pm||{};G.closed=G.closed||{};G.fx=G.fx||{};applyPrices();
+  G.pm=G.pm||{};G.su=G.su||{};G.closed=G.closed||{};G.fx=G.fx||{};applyPrices();
   buildMap(); buildTokens();
   setZoom(window.innerWidth<760?0.75:1);
   focusNode(G.players[G.turn].pos); cam.x=camT.x; cam.y=camT.y;
@@ -1677,7 +1685,7 @@ function shopRow(sid,i,pend){
   else if(pend===sid) right=`<span class="cf"><button data-no="1">やめる</button><button class="primary" data-ok="${sid}">買う</button></span>`;
   else right=`<button class="primary" data-buy="${sid}" ${p.money<buyPrice(i,sid)?'disabled':''}>${p.coupon?'半額 '+fmt(buyPrice(i,sid)):'買う'}</button>`;
   if(pend===sid) return `<div class="shop pend"><div class="n"><b>「${s.name}」を ${fmt(buyPrice(i,sid))} で買う？</b><small>所持金 ${fmt(p.money)} → ${fmt(p.money-buyPrice(i,sid))}　年${fmt(inc)}の収益</small></div>${right}</div>`;
-  return `<div class="shop"><div class="n"><b>${s.name}</b><small>${fmt(s.price)}　収益率${s.rate}%（年${fmt(inc)}）${s.gas?'<br>＋ライバルがここで給油すると手数料が入る／ガス欠のとき無料レッカー':''}</small></div>${right}</div>`;
+  return `<div class="shop"><div class="n"><b>${s.name}</b><small>${fmt(s.price)}　収益率${s.rate}%（年${fmt(inc)}）${s.gas?'<br>＋ライバルがここで給油すると手数料が入る／ガス欠のとき無料レッカー':''}${s.jackpot?'<br><b style="color:#c98a00">💎 当たり物件！ 値段以上の収益</b>':''}${s.startup?(G.su[sid]?'<br><b style="color:#7b4fa8">🦄 急成長した人気企業</b>':`<br><b style="color:#7b4fa8">🚀 スタートアップ：最初は${s.rate<0?'赤字':'収益ゼロ'}。毎年の決算で${Math.round(STARTUP_GROW*100)}%の確率で急成長！</b>`):''}</small></div>${right}</div>`;
 }
 async function cityVisit(i,node){
   const p=G.players[i];
@@ -1762,6 +1770,7 @@ async function cpuCity(i,node){
   for(const sid of free){
     const s=SHOPS[sid];
     const cost=buyPrice(i,sid);
+    if(s.startup&&Math.random()<.5) continue;
     if(p.money-cost>=reserve){p.money-=cost;if(p.coupon)p.coupon--;G.owner[sid]=i;bought.push(s.name)}
   }
   if(bought.length){sfx('buy');if(monopolyOwner(node)===i){fxCoins(30);await fxStamp(n.name+' 独占！','#f2a516',1800)}}
@@ -2131,7 +2140,31 @@ async function monthEvent(){
 }
 
 /* 決算・終了 */
+async function startupGrowth(){
+  for(const s of SHOPS){
+    if(!s.startup||G.su[s.id]) continue;
+    const o=G.owner[s.id]; if(o==null) continue;
+    if(Math.random()>=STARTUP_GROW) continue;
+    const p=G.players[o], v=rand(5,12), r=rand(12,28);
+    const value=round100(s.base*v*((G.pm&&G.pm[s.city])||1)), inc=round100(value*r/100);
+    G.turn=o; renderAll(); focusNode(s.city);
+    fxCoins(30); await fxStamp('🦄 急成長！','#7b4fa8',1700);
+    log(`🦄 ${p.name} の「${s.name}」が急成長！ 価値${fmt(value)}`);
+    let sell;
+    const html=`<div class="big-msg">「${s.name}」が大ブレイク！</div>
+      <p style="text-align:center">企業価値 <b style="font-size:20px;color:#7b4fa8">${fmt(value)}</b>（買った時の${v}倍）<br>持ち続けると毎年 <b>${fmt(inc)}</b> の収益</p>
+      <p style="text-align:center;font-size:13px;color:#666">売ると今すぐ ${fmt(value)} が入り、会社は次の起業家の手に渡るよ</p>`;
+    if(p.human) sell=await modal({title:`🦄 ${esc(p.name)}社長のスタートアップが急成長！`,html,buttons:[{label:'💼 保有する',value:false},{label:'💰 売却する',value:true,cls:'primary'}]});
+    else{sell=p.money<value*.3||Math.random()<.45;await toast(`🦄 ${esc(p.name)}：「${s.name}」が急成長！ → ${sell?'売却':'保有'}`,1600)}
+    if(sell){p.money+=value;delete G.owner[s.id];delete G.su[s.id];applyPrices();fxCoins(30);fxFloat(s.city,'+'+fmt(value),'#7b4fa8');log(`💰 ${p.name} が「${s.name}」を ${fmt(value)} で売却`);
+      if(p.human) await fxBanner('purple','💰','売却成立！',`${s.name} +${fmt(value)}`,1800)}
+    else{G.su[s.id]={v,r};applyPrices();log(`💼 ${p.name} は「${s.name}」を保有（年${fmt(inc)}）`);if(p.human) await fxBanner('purple','💼','保有決定！',`毎年 ${fmt(inc)} の収益`,1800)}
+    renderAll();
+  }
+  G.turn=0;
+}
 async function settlement(){
+  await startupGrowth();
   sfx('jingle');
   const rows=G.players.map((p,i)=>{const inc=yearlyIncome(i), fam=(p.pax||[]).filter(x=>x!=='hitch').length, fb=round100(fam*500*yf())*(fam?1:0);p.money+=inc+fb;return {p,i,inc,fb}});
   renderAll();
