@@ -292,6 +292,7 @@ button:active{transform:translateY(2px)}
 .cube .f3{transform:rotateX(90deg) translateZ(36px)}.cube .f4{transform:rotateX(-90deg) translateZ(36px)}
 @keyframes spin3d{0%{transform:rotateX(0) rotateY(0) rotateZ(0)}100%{transform:rotateX(720deg) rotateY(360deg) rotateZ(180deg)}}
 #dice .sum{position:relative;background:linear-gradient(#ffcf5c,#f5a800 55%,#e08900);border:3px solid #fff;box-shadow:0 4px 0 #a86200,0 0 24px rgba(255,200,60,.8);text-shadow:0 2px 0 rgba(140,70,0,.5);animation:ar-pop .35s both}
+.endbtn.go{border-color:#27ae60!important;background:linear-gradient(#eafff0,#c9f5d6)}
 .feed{width:100%;max-width:560px;border-left:6px solid var(--pc);background:#fff;border-radius:10px;padding:6px 10px;box-shadow:0 2px 6px rgba(0,0,0,.1)}
 .feed .fh{font-weight:900;font-size:14px;margin-bottom:2px}
 .feed .fi{font-size:13px;color:#263445;padding:2px 0;border-top:1px dashed #e3e3e3;animation:ar-pop .3s both;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1507,7 +1508,7 @@ async function chooseDestination(from,first){
   await roulette(list.map((c,k)=>({label:NODES[c].name,color:pal[k%8]})),list.indexOf(dest),{title:'🏁 次の目的地ルーレット',human:G.players.some(q=>q.human)&&G.players[G.turn].human});
   G.dest=dest; G.destDist=D[dest];
   renderAll(); focusNode(dest);
-  await say(`次の目的地は <b style="color:#e8453c">${NODES[dest].name}</b> に決定！`,{title:'🏁 目的地決定',force:true});
+  await say(`次の目的地は <b style="color:#e8453c">${NODES[dest].name}</b> に決定！<br>到着ボーナス <b style="color:#f2a516">${fmt(arrivalPrize())}</b>`,{title:'🏁 目的地決定',force:true});
   focusNode(G.players[G.turn].pos);
 }
 
@@ -1905,12 +1906,13 @@ async function moveFlow(i,steps){
   const ends=computeEndpoints(p.pos,steps);
   if(!ends.size){await say(`🚧 通行止めで動けない…`);return}
   let target;
-  if(ends.size===1) target=[...ends.keys()][0];
-  else if(p.human) target=await humanPick(i,ends);
+  let path=null, manual=false;
+  if(p.human){const r=await humanPick(i,ends); if(r&&r.manual){path=r.manual;target=path[path.length-1];manual=true} else target=r}
+  else if(ends.size===1) target=[...ends.keys()][0];
   else {await sleep(300);target=cpuPickEnd(i,ends)}
-  const path=ends.get(target);
+  path=path||ends.get(target);
   if(!p.human) log(`🚗 ${p.name}：${nearestCityName(target)}の${TYPE_NAME[NODES[target].type]}へ`);
-  await animateMove(i,path);
+  await animateMove(i,path,manual);
   renderHUD();
   await landOn(i,target);
 }
@@ -1977,6 +1979,8 @@ function humanPick(i,ends){
       if(best!=null) done(best);
     };
     const bar=setActions(`<div class="hint">止まるマスを選んでね（地図の光っているマスをタップでもOK）</div>`);
+    const mb=document.createElement('button');mb.className='endbtn';mb.style.borderColor='#2f7fe0';mb.innerHTML='🕹️ 1マスずつ動かす<small>自分で道を選んで進む</small>';
+    mb.onclick=()=>{pickHandler=null;layerHL.innerHTML='';stepMode(i,ends,resolve)};bar.appendChild(mb);
     list.forEach(n=>{
       const b=document.createElement('button');b.className='endbtn';
       const t=NODES[n].type, dot={city:'🏙️',blue:'🔵',red:'🔴',yellow:'🟡',sa:'🟣',life:'💗',pachinko:'🎰',keiba:'🐎',kyotei:'🚤'}[t];
@@ -1987,6 +1991,37 @@ function humanPick(i,ends){
       bar.appendChild(b);
     });
   });
+}
+// 1マスずつ操作
+function towardCity(cur,m){let prev=cur,n=m,k=0;while(NODES[n].type!=='city'&&k<200){const nx=ADJ[n].find(x=>x!==prev);if(nx==null)break;prev=n;n=nx;k++}return NODES[n].type==='city'?NODES[n].name:'行き止まり'}
+const ARROWS=['→','↘','↓','↙','←','↖','↑','↗'];
+function stepMode(i,ends,resolve){
+  const p=G.players[i], start=p.pos, path=[];
+  const steps=[...ends.values()].reduce((a,x)=>Math.max(a,x.length),0);
+  setZoom(PLAY_Z());
+  const cur=()=>path.length?path[path.length-1]:start, prevOf=()=>path.length>1?path[path.length-2]:(path.length?start:-1);
+  const draw=()=>{
+    const c=cur(), rem=steps-path.length, D=distFrom(G.dest);
+    p.pos=c; renderTokens(); focusNode(c); layerHL.innerHTML='';
+    let opts=ADJ[c].filter(m=>!blocked(m,start)&&m!==prevOf());
+    if(!opts.length) opts=ADJ[c].filter(m=>!blocked(m,start));
+    const bar=setActions(`<div class="hint">🕹️ のこり <b style="font-size:20px;color:#e8453c">${rem}</b> マス　${rem?'進む方向を選んでね':'ここに止まる？'}</div>`);
+    const btn=(html,fn,cls)=>{const b=document.createElement('button');b.className='endbtn'+(cls?' '+cls:'');b.innerHTML=html;b.onclick=fn;bar.appendChild(b);return b};
+    if(rem>0) opts.forEach(m=>{
+      const dx=NODES[m].x-NODES[c].x, dy=NODES[m].y-NODES[c].y, ar=ARROWS[(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8];
+      const t=NODES[m].type, dot={city:'🏙️',blue:'🔵',red:'🔴',yellow:'🟡',sa:'🟣',life:'💗',pachinko:'🎰',keiba:'🐎',kyotei:'🚤'}[t];
+      el('circle',{cx:NODES[m].x,cy:NODES[m].y,r:21,class:'hl'},layerHL);
+      btn(`<b style="font-size:18px">${ar}</b> ${dot} ${t==='city'?NODES[m].name:TYPE_NAME[t]}<small>${t==='city'?'':towardCity(c,m)+'方面・'}目的地まで${D[m]}</small>`,()=>{path.push(m);sfx('step');draw()});
+    });
+    pickHandler=rem>0?(x,y)=>{let best=null,bd=30;for(const m of opts){const d=Math.hypot(NODES[m].x-x,NODES[m].y-y);if(d<bd){bd=d;best=m}}if(best!=null){path.push(best);sfx('step');draw()}}:null;
+    if(rem===0){
+      btn(`✅ ここに止まる<small>${NODES[c].type==='city'?NODES[c].name:TYPE_NAME[NODES[c].type]}${c===G.dest?'　🏁 目的地！':''}</small>`,()=>finish(),'go');
+    }
+    if(path.length) btn('↩️ 1マス戻る<small>やり直す</small>',()=>{path.pop();draw()});
+    btn('🔄 行き先リストに戻る<small>止まるマスを一覧から選ぶ</small>',()=>{pickHandler=null;layerHL.innerHTML='';p.pos=start;renderTokens();humanPick(i,ends).then(resolve)});
+  };
+  const finish=()=>{pickHandler=null;layerHL.innerHTML='';setActions('');p.pos=start;renderTokens();resolve({manual:[...path]})};
+  draw();
 }
 function cpuPickEnd(i,ends){
   const D=distFrom(G.dest);let best=null,bs=1e9;
@@ -2003,14 +2038,14 @@ function cpuPickEnd(i,ends){
   }
   return best;
 }
-async function animateMove(i,path){
+async function animateMove(i,path,fast){
   const p=G.players[i];
   tokEls[i].classList.add('moving');
   let passed=false;
   for(const n of path){
     if(!onSea(n)&&!CARS[p.car].ev){if(p.fuel<=0) await roadService(i); p.fuel--;}
-    p.pos=n; renderTokens(); focusNode(n); sfx('step');
-    await sleep(170);
+    p.pos=n; renderTokens(); focusNode(n); if(!fast) sfx('step');
+    await sleep(fast?55:170);
     if(NODES[n].type==='city'&&p.jobs.some(j=>j.to===n)) await checkDelivery(i,n);
     if(!passed && G.ghost.holder===i){
       const j=G.players.findIndex((q,k)=>k!==i&&q.pos===n);
@@ -2121,10 +2156,12 @@ function arrivalShow(i,node,prize){
     const auto=setTimeout(finish,p.human?9000:Math.max(3600,6000*sp()));
   });
 }
+// 到着ボーナス：距離が遠いほど・年数が進むほど増える（最低1億円）
+function arrivalPrize(){const yr=1+(G.year-1)*0.5;return Math.max(10000,round100((10000+G.destDist*600)*yr))}
 async function arrive(i){
   const p=G.players[i];
   await checkDelivery(i,p.pos);
-  const prize=round100((3000+G.destDist*300)*yf());
+  const prize=arrivalPrize();
   p.money+=prize; renderAll();
   log(`🏁 ${p.name} が ${NODES[G.dest].name} に一番乗り！ ${fmt(prize)}`);
   await arrivalShow(i,G.dest,prize);
