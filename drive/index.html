@@ -363,7 +363,7 @@ button:active{transform:translateY(2px)}
       ⛽ <b>ガソリン</b>は1マス1L（フェリーの航路では船に乗るのでガソリン不要）。都市かSAに止まると<b>無料で満タン</b>。空になると走行中にロードサービスが来て満タンに（出張費がかかる。ガソリンスタンドを持っていれば無料）<br>
       🏪 都市の<b>お店</b>を買うと毎年3月に収益が入る。全部買い占めると2倍！ 💎<b>当たり物件</b>はとくに高収益。🚀<b>スタートアップ</b>は最初は赤字だけど、決算で20%の確率で急成長→保有か売却を選べる！ <b>ガソリンスタンド</b>を持っていると、ライバルが給油するたびに手数料が入り、ガス欠のときは無料でレッカーしてもらえる。<br>
       📦 都市で<b>配達の依頼</b>を受けて、名産品を届け先まで運ぶと報酬！<br>
-      🚙 地図の<b>🚙マークの都市</b>（カーディーラー）で車を買いかえ！ ワゴン・トラックは荷物をたくさん積める、SUVは雪に強い、スポーツカーはサイコロ+1個、電気自動車はガソリン不要！<br>
+      🚙 地図の<b>🚙マークの都市</b>（カーディーラー）で車を買いかえ！ ワゴン・トラックは荷物をたくさん積める、SUVは雪に強い、スポーツカーはサイコロ+1個、電気自動車はガソリン不要（でもサイコロの目は最大4）！<br>
       🏁 目的地には<b>ぴったりの目</b>で止まらないと到着にならないよ（通りすぎはダメ）<br>
       💗 <b>人生マス</b>で社長ルーレット！ 結婚・子ども・進学・独立・孫・離婚の危機まで、ライフステージで中身が変わる！ 家族は決算でボーナス！<br>
       🏠 社長それぞれに<b>地元</b>がある！ 止まると帰省ボーナス、地元のお店は2割引き。人生マスで地元に家を建てよう（順位が高いほど豪華）<br>
@@ -648,7 +648,7 @@ const CARS = {
   camper:{name:'キャンピングカー',dice:1,tank:30,cargo:2,seats:6,price:18000,desc:'車中泊で節約：赤マスの支払いが半分'},
   truck: {name:'トラック',dice:1,tank:36,cargo:5,seats:3,price:16000,desc:'配達のプロ：荷物5つ・配達報酬1.5倍'},
   sports:{name:'スポーツカー',dice:2,tank:20,cargo:1,seats:2,price:35000,desc:'サイコロ+1個（いつも2個ふれる）！ ただしタンクが小さい'},
-  ev:    {name:'電気自動車',dice:1,tank:99,cargo:2,seats:5,price:22000,ev:true,desc:'ガソリン不要！ ガス欠の心配ゼロ。ブスブスにガソリンを吸われることもない'},
+  ev:    {name:'電気自動車',dice:1,tank:99,cargo:2,seats:5,price:22000,ev:true,dieMax:4,desc:'ガソリン不要！ ガス欠の心配ゼロ。ただしパワー控えめで、サイコロの目は最大4まで'},
   cheat: {name:'👑 オーナー特別車',dice:3,tank:99,cargo:8,seats:8,price:0,ev:true,secret:true,desc:'サイコロ3個・ガソリン不要・荷物8・8人乗り・赤マス半額・雪に強い・ブスブスのいたずら無効'},
 };
 const DEALERS = ['札幌','仙台','郡山','東京','名古屋','大阪','広島','福岡','鹿児島','那覇'];
@@ -1309,9 +1309,9 @@ const DIE_ORI={1:'rotateX(0deg) rotateY(0deg)',2:'rotateY(-90deg)',6:'rotateY(18
 function face(v,cls){return `<div class="fc ${cls} ${v===1?'one':''}">${[...Array(9)].map((_,k)=>`<i style="visibility:${PIPS[v].includes(k)?'visible':'hidden'}"></i>`).join('')}</div>`}
 function cubeHTML(){return `<div class="die3d"><div class="cube">${face(1,'f1')+face(2,'f2')+face(6,'f6')+face(5,'f5')+face(3,'f3')+face(4,'f4')}</div></div>`}
 function dieHTML(v,spin){return `<div class="d ${v===1?'one':''} ${spin?'spin':''}">${[...Array(9)].map((_,k)=>`<i style="visibility:${PIPS[v].includes(k)?'visible':'hidden'}"></i>`).join('')}</div>`}
-async function rollDice(n){
+async function rollDice(n,dieMax=6){
   const box=$('#dice'); box.hidden=false;
-  const vals=[...Array(n)].map(()=>rand(1,6));
+  const vals=[...Array(n)].map(()=>rand(1,dieMax));
   const dur=Math.max(500,900*sp());
   box.innerHTML=`<div class="dicebg"></div><div class="row">${vals.map(()=>cubeHTML()).join('')}</div><div class="sum" style="visibility:hidden"></div>`;
   const cubes=[...box.querySelectorAll('.cube')];
@@ -1794,7 +1794,7 @@ async function turnBody(i){
     await landOn(i,p.pos);
     return;
   }
-  let steps = act.steps!=null ? act.steps : await rollDice(act.dice||baseDice(i));
+  let steps = act.steps!=null ? act.steps : await rollDice(act.dice||baseDice(i),CARS[p.car].dieMax||6);
   if(!p.human) log(`🎲 ${p.name}：${steps}マス進む`);
   if(p.slow>0){p.slow--; if(steps>2){steps=2;await toast(`🐢 大渋滞にはまって 2マスしか進めない…`,1000)}}
   if(act.steps==null && G.fx.jam===mi()){const n=act.dice||baseDice(i);steps=Math.max(1,steps-n);await toast(`🚙🚙🚙 渋滞中… ${n}マス減って ${steps}マス`,1000)}
@@ -2115,7 +2115,7 @@ function cityShop(i,node){
         Object.keys(CARS).filter(k=>k!=='kei'&&!CARS[k].secret).map(k=>{const c=CARS[k], net=round100(c.price*yf())-trade, own=p.car===k, small=p.jobs.length>c.cargo||(p.pax||[]).length>c.seats-1;
           if(pendCar===k) return `<div class="job pend"><div class="n"><b>${c.name}に ${fmt(net)} で乗りかえる？</b><small>所持金 ${fmt(p.money)} → ${fmt(p.money-net)}（今の車は下取り）</small></div>
           <span class="cf"><button data-cno="1">やめる</button><button class="primary" data-cok="${k}">買う</button></span></div>`;
-          return `<div class="job"><div class="n"><b>${c.name}</b><small>サイコロ${c.dice}個・タンク${c.tank}L・荷物${c.cargo}・定員${c.seats}人<br>${c.desc}</small></div>
+          return `<div class="job"><div class="n"><b>${c.name}</b><small>サイコロ${c.dice}個${c.dieMax?`（目は最大${c.dieMax}）`:''}・${c.ev?'ガソリン不要':`タンク${c.tank}L`}・荷物${c.cargo}・定員${c.seats}人<br>${c.desc}</small></div>
           <button class="primary" data-c="${k}" ${own||small||p.money<net?'disabled':''}>${own?'乗ってる':fmt(net)}</button></div>`}).join('');
       }
       body.innerHTML=h;
@@ -2615,7 +2615,7 @@ async function showCars(i){
     <p style="margin:0 0 6px;font-size:14px">地図の <b>🚙マーク</b> がついた都市（カーディーラー）に止まると、車を買いかえられるよ。今の車は ${fmt(trade)} で下取り。</p>
     <p style="margin:0 0 10px;font-size:13px;color:#555">近いディーラー：${ds.slice(0,3).map(c=>`<b>${NODES[c].name}</b>（あと${D[c]}マス）`).join('、')}</p>
     ${Object.keys(CARS).filter(k=>!CARS[k].secret||p.car===k).map(k=>{const c=CARS[k];return `<div class="job"><svg viewBox="-22 -24 44 34" style="width:54px;height:42px;flex:none;overflow:visible">${carSVG(p.color,k,p.wrap)}</svg>
-      <div class="n"><b>${c.name}${p.car===k?'（乗ってる）':''}</b><small>サイコロ${c.dice}個・タンク${c.tank}L・荷物${c.cargo}個・定員${c.seats}人${c.price?'・'+fmt(carPrice(k)):''}<br>${c.desc}</small></div></div>`}).join('')}
+      <div class="n"><b>${c.name}${p.car===k?'（乗ってる）':''}</b><small>サイコロ${c.dice}個${c.dieMax?`（目は最大${c.dieMax}）`:''}・${c.ev?'ガソリン不要':`タンク${c.tank}L`}・荷物${c.cargo}個・定員${c.seats}人${c.price?'・'+fmt(carPrice(k)):''}<br>${c.desc}</small></div></div>`}).join('')}
     ${G.fx.sale===mi()?'<p style="color:#e8453c;font-weight:700">🎉 今月は新車フェアで3割引き！</p>':''}`});
 }
 async function showProps(i){
