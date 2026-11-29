@@ -1820,23 +1820,30 @@ async function moveFlow(i,steps){
 }
 async function gasOut(i){
   sfx('bad'); fxShake();
-  const p=G.players[i];
-  // オーナー特典：自分のスタンドがある一番近い都市へ無料でレッカー
-  const D=distFrom(p.pos), mine=CITY_NODES.filter(c=>G.owner[NODES[c].gas]===i).sort((a,b)=>D[a]-D[b]);
+  const p=G.players[i], tank=CARS[p.car].tank;
+  const fee=(p.freeGas!=null&&p.freeGas>=mi())?0:round100(1000*yf()*fuelMult());
+  const Dd=distFrom(G.dest), Dp=distFrom(p.pos);
+  const mine=CITY_NODES.filter(c=>G.owner[NODES[c].gas]===i).sort((a,b)=>Dp[a]-Dp[b]);
+  let tow=false;
   if(mine.length){
-    const to=mine[0];
-    await fxBanner('blue','🚚','ガス欠！ でも…',`自社スタンドのレッカーが${NODES[to].name}まで無料で運んでくれた！`,2000);
-    log(`🚚 ${p.name}：ガス欠→自社スタンドのある${NODES[to].name}へ無料レッカー`);
-    p.pos=to; p.fuel=CARS[p.car].tank; renderAll(); focusNode(to); return true;
+    const to=mine[0], back=Dd[to]-Dd[p.pos];
+    if(p.human){
+      tow=await modal({title:'⛽ ガス欠！ どうする？',html:`<p>ガソリンが空っぽになってしまった！</p>
+        <div class="job"><div class="n"><b>🛠️ その場でロードサービス</b><small>出張費 ${fee?fmt(fee):'0円（ガス欠保険）'}・満タンにしてもらってここから再出発</small></div></div>
+        <div class="job"><div class="n"><b>🚚 自社スタンドへ無料レッカー</b><small>${NODES[to].name}へ運んでもらって満タン・お店にも寄れる<br>目的地まで ${Dd[to]}マス（今は${Dd[p.pos]}マス）${back>0?`<b style="color:#eb5757">　${back}マス遠くなる</b>`:''}</small></div></div>`,
+        buttons:[{label:'🛠️ その場で給油',value:false},{label:'🚚 レッカー',value:true,cls:'primary'}]});
+    }else tow=back<=3||p.money<fee;
+    if(tow){
+      log(`🚚 ${p.name}：ガス欠→自社スタンドのある${NODES[to].name}へ無料レッカー`);
+      await fxBanner('blue','🚚','無料レッカー！',`自社スタンドのある${NODES[to].name}まで運んでもらった`,1800);
+      p.pos=to; p.fuel=tank; renderAll(); focusNode(to); return true;
+    }
   }
-  if(p.freeGas!=null&&p.freeGas>=mi()){
-    p.fuel=8; renderHUD(); log(`🎫 ${p.name}：ガス欠保険でロードサービス無料`);
-    await fxBanner('blue','🎫','ガス欠…でも保険でタダ！','ロードサービスが 8L 入れてくれた',1800); return false;
-  }
-  const fee=round100(1000*yf()*fuelMult());
-  fxFloat(p.pos,'-'+fmt(fee),'#eb5757');
-  await say(`💨 ガス欠！ ロードサービスを呼んで 8L 入れてもらった。<br>出張費 <b style="color:#eb5757">${fmt(fee)}</b><br><small>（どこかのガソリンスタンドを持っていると、ガス欠のとき無料でそこまでレッカーしてもらえるよ）</small>`,{title:'⛽ ガス欠'});
-  p.fuel=8; await pay(i,fee); return false;
+  p.fuel=tank; renderHUD();
+  if(!fee){log(`🎫 ${p.name}：ガス欠保険でロードサービス無料`);await fxBanner('blue','🎫','ガス欠…でも保険でタダ！','ロードサービスが満タンにしてくれた',1800);return false}
+  fxFloat(p.pos,'-'+fmt(fee),'#eb5757'); log(`🛠️ ${p.name}：ガス欠でロードサービス -${fmt(fee)}`);
+  await fxBanner('red','🛠️','ガス欠！ ロードサービス',`満タンにしてもらった　出張費 -${fmt(fee)}`,1800);
+  await pay(i,fee); return false;
 }
 // 給油（都市のスタンド or SA）
 async function refuel(i,node){
@@ -2393,7 +2400,7 @@ async function ghostAct(i){
     await say(`👻👻 ブスブスが <b>キングブスブス</b> に進化した！ いたずらがパワーアップ！`,{force:true,title:'👻 進化'});
   }
   const L=g.level;
-  const act=wpick({nap:[22,10,3][G.ghostLv||0],money:p.money>0?24:0,discard:p.cards.length?14:0,flat:12,sell:propsOf(i).length?10:0,lost:10,gas:12,cargo:p.jobs.length?10:0});
+  const act=wpick({nap:[22,10,3][G.ghostLv||0],money:p.money>0?24:0,discard:p.cards.length?14:0,flat:12,sell:propsOf(i).length?10:0,lost:10,gas:(p.fuel>10&&!(g.lastGas!=null&&mi()-g.lastGas<3))?10:0,cargo:p.jobs.length?10:0});
   focusNode(p.pos);
   switch(act){
     case 'nap': await say(`👻 ブスブスは後部座席で昼寝している… Zzz`,{title:'👻 ブスブス'});break;
@@ -2401,9 +2408,10 @@ async function ghostAct(i){
       const m = p.money>0 ? round100(p.money*(L>1?.4:.15)*(G.ghostLv===2?1.4:1)) : round100(800*yf()*L);
       await say(`👻 「ブスブス〜」 財布を窓から投げ捨てた！<br><b style="color:#eb5757">${fmt(m)}</b> 失った…`,{title:'👻 ブスブス'});
       await pay(i,m);break;}
-    case 'gas':
-      p.fuel=Math.min(p.fuel,L>1?0:3); renderHUD();
-      await say(`👻 「ブスブス〜」 ガソリンをチューチュー吸われた！<br>残り ⛽${p.fuel}L…`,{title:'👻 ブスブス'});break;
+    case 'gas':{
+      const keep=Math.min(p.fuel,Math.max(Math.floor(p.fuel/2),L>1?4:8)); const lost=p.fuel-keep;
+      p.fuel=keep; g.lastGas=mi(); renderHUD();
+      await say(`👻 「ブスブス〜」 ガソリンをチューチュー吸われた！<br>${lost}L 吸われて 残り ⛽${p.fuel}L…<br><small>都市かSAに止まれば満タンにできるよ</small>`,{title:'👻 ブスブス'});break;}
     case 'cargo':{
       const n=L>1?p.jobs.length:1, gone=p.jobs.splice(0,n).map(j=>j.item); renderAll();
       await say(`👻 荷台の荷物を食べちゃった！<br>「${gone.join('」「')}」の配達が失敗…`,{title:'👻 ブスブス'});break;}
