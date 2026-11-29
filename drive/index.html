@@ -353,7 +353,7 @@ button:active{transform:translateY(2px)}
       <b>あそびかた</b><br>
       🎲 サイコロをふって日本中の道をドライブ。光ったマスから止まる場所を選べるよ。<br>
       🏁 <b>目的地</b>に一番乗りすると賞金ゲット！<br>
-      ⛽ <b>ガソリン</b>は1マス1L。都市かSAに止まると<b>無料で満タン</b>。空になるとガス欠で出張費がかかる！<br>
+      ⛽ <b>ガソリン</b>は1マス1L（フェリーの航路では船に乗るのでガソリン不要）。都市かSAに止まると<b>無料で満タン</b>。空になるとガス欠で出張費がかかる！<br>
       🏪 都市の<b>お店</b>を買うと毎年3月に収益が入る。全部買い占めると2倍！ 💎<b>当たり物件</b>はとくに高収益。🚀<b>スタートアップ</b>は最初は赤字だけど、決算で20%の確率で急成長→保有か売却を選べる！ <b>ガソリンスタンド</b>を持っていると、ライバルが給油するたびに手数料が入り、ガス欠のときは無料でレッカーしてもらえる。<br>
       📦 都市で<b>配達の依頼</b>を受けて、名産品を届け先まで運ぶと報酬！<br>
       🚙 地図の<b>🚙マークの都市</b>（カーディーラー）で車を買いかえ！ ワゴン・トラックは荷物をたくさん積める、SUVは雪に強い、スポーツカーはサイコロ+1個！<br>
@@ -869,7 +869,7 @@ function buildMap(){
   });
   // マス（3Dタイル風）
   const sq=el('g',{},svg);
-  const TILE={blue:['g-blue','#0f3f85','+'],red:['g-red','#7a1414','−'],yellow:['g-yellow','#8a5e00','?'],sa:['g-purple','#4a1f7a','SA'],life:['g-pink','#8a0f48','♥'],
+  const TILE={blue:['g-blue','#0f3f85',''],red:['g-red','#7a1414',''],yellow:['g-yellow','#8a5e00','?'],sa:['g-purple','#4a1f7a','SA'],life:['g-pink','#8a0f48','♥'],
     pachinko:['g-hot','#7a003a','P'],keiba:['g-green','#124a24','🐎'],kyotei:['g-cyan','#084566','🚤']};
   NODES.forEach(n=>{
     if(n.type==='city'){
@@ -882,19 +882,16 @@ function buildMap(){
       el('rect',{x:x-3.5,y:y+2,width:7,height:12,rx:1.5,fill:'#a0522d',stroke:'#3a2a1a','stroke-width':1.2},sq);
     }else{
       const big=['pachinko','keiba','kyotei'].includes(n.type), r=big?16:13, [gid,dark,glyph]=TILE[n.type];
-      el('ellipse',{cx:n.x,cy:n.y+r+1,rx:r*1.05,ry:r*.36,fill:'rgba(0,0,0,.22)'},sq);
-      el('rect',{x:n.x-r,y:n.y-r+4,width:2*r,height:2*r,rx:r*.5,fill:dark},sq);
-      el('rect',{x:n.x-r,y:n.y-r,width:2*r,height:2*r,rx:r*.5,fill:`url(#${gid})`,stroke:big?'#ffd23f':'#fff','stroke-width':big?3:2.2},sq);
-      el('rect',{x:n.x-r+3,y:n.y-r+2.5,width:2*r-6,height:r*.85,rx:r*.4,fill:'url(#g-shine)'},sq);
-      const t=el('text',{x:n.x,y:n.y+(glyph.length>1&&!/[🐎🚤]/u.test(glyph)?4:r*.38),'text-anchor':'middle',
-        style:`font-size:${glyph==='SA'?11:/[🐎🚤]/u.test(glyph)?15:r*1.15}px;font-weight:900;fill:#fff;stroke:${dark};stroke-width:3px;paint-order:stroke;stroke-linejoin:round`},sq);
-      t.textContent=glyph;
+      el('circle',{cx:n.x,cy:n.y+2.5,r,fill:dark},sq);
+      el('circle',{cx:n.x,cy:n.y,r,fill:`url(#${gid})`,stroke:big?'#ffd23f':'#fff','stroke-width':big?3:2},sq);
+      if(big||n.type==='sa'||n.type==='yellow'||n.type==='life'){const t=el('text',{x:n.x,y:n.y+(glyph==='SA'?3.8:r*.38),'text-anchor':'middle',
+        style:`font-size:${glyph==='SA'?10:/[🐎🚤]/u.test(glyph)?14:r*1.05}px;font-weight:900;fill:#fff`},sq);t.textContent=glyph}
     }
   });
   // 名所・名物のイラスト
   const defs2=el('defs',{},svg);
   defs2.innerHTML=Object.entries(ART).map(([k,v])=>`<symbol id="art-${k}" viewBox="-24 -26 48 48" overflow="visible">${v}</symbol>`).join('');
-  const dg=el('g',{filter:'url(#ds)'},svg);
+  const dg=el('g',{},svg);
   placeDecor().forEach(d=>{
     const zz=(ASZ[d.art]||40)/40; if(d.art!=='whale'&&d.art!=='boat') el('ellipse',{cx:d.x,cy:d.y+17*zz,rx:14*zz,ry:3.5*zz,fill:'rgba(0,0,0,.15)'},dg);
     const z=ASZ[d.art]||40;
@@ -936,7 +933,7 @@ function carSVG(color,type,wrap){
 const tokEls=[];
 function buildTokens(){
   layerTok.innerHTML=''; tokEls.length=0;
-  G.players.forEach((p,i)=>{const g=el('g',{class:'tok',filter:'url(#ds)'},layerTok);g.innerHTML=carSVG(p.color,p.car,p.wrap);tokEls.push(g)});
+  G.players.forEach((p,i)=>{const g=el('g',{class:'tok'},layerTok);g.innerHTML=`<g class="body">${carSVG(p.color,p.car,p.wrap)}</g>`;g._sea=false;tokEls.push(g)});
   ghostEl=el('text',{'font-size':26,'text-anchor':'middle',class:'tok'},layerTok); ghostEl.textContent=ghostIc();
 }
 let ghostEl;
@@ -948,10 +945,19 @@ function tokenXY(i,node){
   return [n.x+off, n.y-(n.type==='city'?20:14)-(cnt>1?k*3:0)];
 }
 const PAXC={partner:'#ff7eb6',kid:'#ffd166',pet:'#c68a4f',hitch:'#8be08b'};
+const onSea=n=>NODES[n].type!=='city'&&EDGES[NODES[n].edge]&&EDGES[NODES[n].edge].kind==='ferry';
+function shipSVG(color){return `<g class="bob"><path d="M-18 6 Q-14 -2 0 -1 L18 -2 L14 7 Z" fill="rgba(0,60,120,.25)" transform="translate(0,4)"/>
+  <path d="M-19 -2 L19 -2 L14 8 L-15 8 Z" fill="${color}" stroke="#1d2530" stroke-width="1.6" stroke-linejoin="round"/>
+  <rect x="-19" y="1" width="38" height="2" fill="#fff" opacity=".8"/>
+  <rect x="-10" y="-10" width="18" height="8" rx="1.5" fill="#fff" stroke="#1d2530" stroke-width="1.4"/>
+  <rect x="-7" y="-8" width="3" height="3" fill="#8fd3ff"/><rect x="-2" y="-8" width="3" height="3" fill="#8fd3ff"/><rect x="3" y="-8" width="3" height="3" fill="#8fd3ff"/>
+  <rect x="0" y="-17" width="5" height="7" fill="${color}" stroke="#1d2530" stroke-width="1.3"/><rect x="0" y="-15" width="5" height="1.6" fill="#fff"/>
+  <path d="M-16 10 q4 -2 8 0 t8 0 t8 0 t8 0" fill="none" stroke="#fff" stroke-width="1.6" opacity=".9"/></g>`}
 function renderTokens(){
   G.players.forEach((p,i)=>{
     const [x,y]=tokenXY(i,p.pos);
     tokEls[i].setAttribute('transform',`translate(${x},${y})`);
+    const sea=onSea(p.pos); if(tokEls[i]._sea!==sea){tokEls[i]._sea=sea;const bd=tokEls[i].querySelector('.body');if(bd)bd.innerHTML=sea?shipSVG(p.color):carSVG(p.color,p.car,p.wrap)}
     let pg=tokEls[i].querySelector('.pax'); if(!pg) pg=el('g',{class:'pax'},tokEls[i]);
     const px=(p.pax||[]).slice(0,7); pg.innerHTML=px.map((t,k)=>`<g transform="translate(${-((px.length-1)*5)/2+k*5},-19)"><rect x="-1.8" y="-1" width="3.6" height="5" rx="1.6" fill="${PAXC[t]}" stroke="#4a3b33" stroke-width=".8"/><circle cx="0" cy="-2.6" r="2.2" fill="${PAXC[t]}" stroke="#4a3b33" stroke-width=".8"/></g>`).join('');
     if(i===G.turn) layerTok.appendChild(tokEls[i]);
@@ -1772,23 +1778,27 @@ function nearestCityName(node){
   for(const c of CITY_NODES) if(best==null||D[c]<D[best]) best=c;
   return NODES[best].name+'の近く';
 }
+const landCost=path=>path.filter(n=>!onSea(n)).length;
 async function moveFlow(i,steps){
   const p=G.players[i];
   const want=steps;
-  steps=Math.min(steps,p.fuel);
-  if(steps<want){
-    if(steps===0){if(await gasOut(i)) await cityVisit(i,p.pos);return}
-    await say(`⛽ ガソリンが足りない！ <b>${steps}マス</b>しか進めない…`,{title:'⛽ ガソリン不足'});
+  let ends=null;
+  for(let s2=steps;s2>=1;s2--){
+    const e=computeEndpoints(p.pos,s2);
+    for(const [k,path] of [...e]) if(landCost(path)>p.fuel) e.delete(k);
+    if(e.size){ends=e;steps=s2;break}
   }
-  const ends=computeEndpoints(p.pos,steps);
-  if(!ends.size){await say(`🚧 通行止めで動けない…`);return}
+  if(!ends){
+    if(!computeEndpoints(p.pos,1).size){await say(`🚧 通行止めで動けない…`);return}
+    if(await gasOut(i)) await cityVisit(i,p.pos);return}
+  if(steps<want) await say(`⛽ ガソリンが足りない！ <b>${steps}マス</b>しか進めない…<br><small>（フェリーの航路はガソリンを使わないよ）</small>`,{title:'⛽ ガソリン不足'});
   let target;
   if(ends.size===1) target=[...ends.keys()][0];
   else if(p.human) target=await humanPick(i,ends);
   else {await sleep(300);target=cpuPickEnd(i,ends)}
   const path=ends.get(target);
   await animateMove(i,path);
-  p.fuel=Math.max(0,p.fuel-path.length); renderHUD();
+  p.fuel=Math.max(0,p.fuel-landCost(path)); renderHUD();
   if(p.fuel===0 && steps<want){if(await gasOut(i)){await cityVisit(i,p.pos);return}}
   await landOn(i,target);
 }
