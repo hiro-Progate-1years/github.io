@@ -319,6 +319,7 @@ button.primary:active{transform:translateY(2px);box-shadow:0 1px 0 #c57f00}
       🚙 地図の<b>🚙マークの都市</b>（カーディーラー）で車を買いかえ！ ワゴン・トラックは荷物をたくさん積める、SUVは雪に強い、スポーツカーはサイコロ+1個！<br>
       🏁 目的地には<b>ぴったりの目</b>で止まらないと到着にならないよ（通りすぎはダメ）<br>
       💗 <b>人生マス</b>で社長ルーレット！ 結婚・子ども・進学・独立・孫・離婚の危機まで、ライフステージで中身が変わる！ 家族は決算でボーナス！<br>
+      🏠 社長それぞれに<b>地元</b>がある！ 止まると帰省ボーナス、地元のお店は2割引き。人生マスで地元に家を建てよう（順位が高いほど豪華）<br>
       🎰 <b>パチンコ店</b>・🐎 <b>競馬場</b>・🚤 <b>競艇場</b>のマスでは一発勝負！ 賭けるかどうかは自由<br>
       🔵 青マス＝お金がもらえる　🔴 赤マス＝お金がへる　🟡 黄マス＝カードがもらえる　🟣 SA＝カードが買える<br>
       📰 毎月いろいろな<b>ニュース</b>が！ 渋滞・台風・大雪・原油高・ご当地フェス・豊作・新車フェア…<br>
@@ -668,7 +669,7 @@ const owns=(cat,k)=>k==='none'||k==='normal'||k==='default'||PROF.owned.includes
 const ghostIc=()=>GHOSTS[(G&&G.ghostSkin)||PROF.ghost||'default'].ic;
 const PNAMES = ['あなた','CPUたろう','CPUはなこ','CPUじろう'];
 const HAND_MAX = 8;
-const SAVE_KEY = 'nippon-drive-save-v11';
+const SAVE_KEY = 'nippon-drive-save-v12';
 
 /* =========================================================
    マップ生成（固定シードで毎回同じ）
@@ -751,6 +752,9 @@ const FARM_RE=/園|農|畑|牧場|漁|養殖|ぶどう|りんご|梨|みかん|�
   const pool=NODES.filter(n=>n.type!=='city'&&!used.has(n.id)&&EDGES[n.edge].kind==='road'&&!ADJ[n.id].some(m=>NODES[m].type==='city'));
   for(let k=0;k<16&&pool.length;k++){const n=pool.splice(Math.floor(mrnd()*pool.length),1)[0];n.type='pachinko';used.add(n.id)}
 })();
+const HOME_TIERS=[null,{name:'プレハブ小屋',art:'house1',cost:1000},{name:'マイホーム',art:'house2',cost:3000},{name:'豪邸',art:'house3',cost:8000},{name:'天守閣つき大豪邸',art:'castle',cost:20000}];
+function assignHomes(){const used=new Set([CITY_BY_NAME['東京']]);const pool=CITY_NODES.filter(c=>NODES[c].y<4000);
+  G.players.forEach(p=>{if(p.home!=null){used.add(p.home);return}let c;do{c=pick(pool)}while(used.has(c));used.add(c);p.home=c;p.houseTier=p.houseTier||0})}
 const LAND=COAST.split('|').map(r=>r.split(' ').map(p=>p.split(',').map(Number)));
 const TYPE_NAME={city:'都市',blue:'青マス',red:'赤マス',yellow:'黄マス',sa:'SA',life:'人生マス',pachinko:'パチンコ',keiba:'競馬場',kyotei:'競艇場'};
 
@@ -909,6 +913,10 @@ function renderTokens(){
 }
 function renderOwners(){
   layerOwn.innerHTML='';
+  G.players.forEach((p,j)=>{if(p.home==null)return;const n=NODES[p.home];const ox=n.x-26-j*7, oy=n.y-30;
+    if(p.houseTier){const t=HOME_TIERS[p.houseTier], z=p.houseTier>=3?46:38;const u=el('use',{href:'#art-'+t.art,x:ox-z/2-8,y:oy-z*.5,width:z,height:z,color:p.color},layerOwn);const tt=el('title',{},u);tt.textContent=`${p.name}社長の${t.name}`}
+    el('path',{d:`M${ox} ${oy+14} L${ox} ${oy-10}`,stroke:'#4a3b33','stroke-width':2},layerOwn);
+    el('path',{d:`M${ox} ${oy-10} L${ox+14} ${oy-5} L${ox} ${oy}Z`,fill:p.color,stroke:'#4a3b33','stroke-width':1.2},layerOwn);});
   CITY_NODES.forEach(c=>{
     const n=NODES[c], s=n.shops, w=6, gap=1.5, tot=s.length*w+(s.length-1)*gap;
     const mono=monopolyOwner(c);
@@ -1020,6 +1028,10 @@ const ART={
   <circle cx="7" cy="-16" r="2.5" fill="#eee"/><circle cx="11" cy="-20" r="3" fill="#f4f4f4"/>`,
  whale:`<path d="M-20 4 Q-18 -10 2 -10 Q18 -10 18 4 Q16 12 -2 12 Q-16 12 -20 4 Z" fill="#5b8fd1" ${O}/><path d="M-16 7 Q0 14 16 6 Q12 12 -2 12 Q-14 12 -16 7 Z" fill="#cfe2f5"/>
   <path d="M18 2 L24 -4 L23 6 Z" fill="#5b8fd1" ${O}/><circle cx="-10" cy="-1" r="1.6" fill="#222"/><path d="M-4 -10 q-2 -6 -6 -8 M-4 -10 q2 -6 6 -8" stroke="#9fd0ea" stroke-width="2" fill="none"/>`,
+ house1:`<rect x="-13" y="2" width="26" height="15" fill="#c9b18a" ${O}/><path d="M-15 3 L15 3 L13 -3 L-13 -3 Z" fill="#8a9aa5" ${O}/><rect x="-3" y="7" width="6" height="10" fill="#8a5a3c" ${O}/><rect x="-10" y="6" width="5" height="4" fill="#9fd0ea" ${O}/><path d="M8 -3 L8 -8 L11 -8 L11 -3" fill="#777" ${O}/>`,
+ house2:`<rect x="-13" y="0" width="26" height="17" fill="#fff4dc" ${O}/><path d="M-17 2 L0 -14 L17 2 Z" fill="currentColor" ${O}/><rect x="-3" y="7" width="7" height="10" fill="#8a5a3c" ${O}/><rect x="-10" y="4" width="5" height="5" fill="#9fd0ea" ${O}/><rect x="6" y="4" width="5" height="5" fill="#9fd0ea" ${O}/><rect x="8" y="-12" width="3" height="6" fill="#8a5a3c" ${O}/>`,
+ house3:`<rect x="-20" y="-2" width="40" height="19" fill="#fffaf0" ${O}/><path d="M-23 0 L0 -12 L23 0 Z" fill="currentColor" ${O}/><rect x="-7" y="-8" width="14" height="25" fill="#fffaf0" ${O}/><path d="M-9 -7 L0 -16 L9 -7 Z" fill="currentColor" ${O}/>
+  ${[-16,-11,11,16].map(x=>`<rect x="${x-1.5}" y="3" width="3" height="14" fill="#e8e0d0" ${O}/>`).join('')}<rect x="-3" y="8" width="6" height="9" fill="#8a5a3c" ${O}/><circle cx="0" cy="-3" r="2.5" fill="#f2c94c" ${O}/><circle cx="-26" cy="12" r="5" fill="#5fae69" ${O}/><circle cx="26" cy="12" r="5" fill="#5fae69" ${O}/>`,
  flag:`<path d="M-8 18 L-8 -18" stroke="#4a3b33" stroke-width="2"/><path d="M-8 -18 L14 -12 L-8 -5 Z" fill="#e2452f" ${O}/>`,
 };
 // [都市 or null, 絵, 色(屋根など), 経度, 緯度]
@@ -1154,8 +1166,8 @@ function renderHUD(){
       <div class="nm"><i style="background:${q.color}"></i>${esc(q.name)}${q.human?'':' <small style="color:#999;font-weight:400">CPU</small>'}</div>
       <div class="money ${q.money<0?'neg':''}">💴 ${fmt(q.money)}</div>
       <div class="meta">資産 ${fmt(totalAssets(i))}</div>
-      <div class="meta">${CARS[q.car].name}　⛽<span class="fuel"><i style="width:${Math.round(q.fuel/CARS[q.car].tank*100)}%;background:${q.fuel<=6?'#eb5757':'#27ae60'}"></i></span>${q.fuel}L　📦${q.jobs.length}/${CARS[q.car].cargo}　👥${(q.pax||[]).length}/${CARS[q.car].seats-1}${q.house?'　🏯':''}${q.coupon?'　🎫'+q.coupon:''}</div>
-      <div class="meta meta2">🃏${q.cards.length}枚　🏪${propsOf(i).length}軒　🏁あと${D?D[q.pos]:'-'}${q.skip?'　💤休み':''}${q.slow?'　🐢'+q.slow:''}${q.freeGas!=null&&q.freeGas>=mi()?'　🎫':''}</div>
+      <div class="meta">${CARS[q.car].name}　⛽<span class="fuel"><i style="width:${Math.round(q.fuel/CARS[q.car].tank*100)}%;background:${q.fuel<=6?'#eb5757':'#27ae60'}"></i></span>${q.fuel}L　📦${q.jobs.length}/${CARS[q.car].cargo}　👥${(q.pax||[]).length}/${CARS[q.car].seats-1}${q.coupon?'　🎫'+q.coupon:''}</div>
+      <div class="meta meta2">🏠${q.home!=null?NODES[q.home].name:'-'}${q.houseTier?'('+HOME_TIERS[q.houseTier].name+')':''}　🃏${q.cards.length}枚　🏪${propsOf(i).length}軒　🏁あと${D?D[q.pos]:'-'}${q.skip?'　💤休み':''}${q.slow?'　🐢'+q.slow:''}${q.freeGas!=null&&q.freeGas>=mi()?'　🎫':''}</div>
     </div>`).join('');
 }
 function renderSeason(){
@@ -1315,7 +1327,7 @@ function clearSave(){try{localStorage.removeItem(SAVE_KEY)}catch(e){}}
 async function startGame(){
   if(!G.started&&G.cpuLv===2) G.players.forEach(p=>{if(!p.human)p.cards.push('nitro','just')});
   $('#title').hidden=true; $('#game').hidden=false;
-  G.pm=G.pm||{};G.su=G.su||{};G.closed=G.closed||{};G.fx=G.fx||{};applyPrices();
+  G.pm=G.pm||{};G.su=G.su||{};G.closed=G.closed||{};G.fx=G.fx||{};applyPrices();assignHomes();
   buildMap(); seasonMonth=null; buildTokens();
   setZoom(PLAY_Z());
   focusNode(G.players[G.turn].pos); cam.x=camT.x; cam.y=camT.y;
@@ -1323,7 +1335,9 @@ async function startGame(){
   if(!G.started){
     G.started=true;
     await modal({title:'🚗 ドライブ開始！',html:`<div class="big-msg">${G.years}年間の日本一周ドライブに出発！</div>
-      <p>みんな<b>東京</b>から<b>軽自動車</b>でスタート。所持金は<b>1億円</b>です。<br>まずは最初の目的地を決めよう！</p>`,buttons:[{label:'ルーレットを回す',value:1,cls:'primary'}]});
+      <p>みんな<b>東京</b>から<b>軽自動車</b>でスタート。所持金は<b>1億円</b>です。</p>
+      <p style="margin:6px 0 2px"><b>🏠 社長たちの地元</b></p>${G.players.map(q=>`<div><span style="color:${q.color}">●</span> ${esc(q.name)}社長：<b>${NODES[q.home].name}</b></div>`).join('')}
+      <p style="font-size:13px;color:#666">地元に止まると帰省ボーナス、地元のお店は2割引き。人生マスで地元に家を建てられるよ（順位が高いほど豪華に）</p>`,buttons:[{label:'ルーレットを回す',value:1,cls:'primary'}]});
     await chooseDestination(G.players[0].pos,true);
   }
   gameLoop();
@@ -1433,7 +1447,7 @@ const LIFE=[
   {k:'marry',icon:'💍',label:'社長の結婚',color:'#ff9ccc'},{k:'promo',icon:'📺',label:'TV取材',color:'#a8e6a1'},
   {k:'baby',icon:'👶',label:'跡継ぎ誕生',color:'#ffe08a'},{k:'boya',icon:'🔥',label:'ボヤ騒ぎ',color:'#f4a6a6'},
   {k:'hitch',icon:'🤝',label:'取引先を送迎',color:'#9fdcff'},{k:'stock',icon:'💹',label:'株の売買',color:'#ffc48a'},
-  {k:'house',icon:'🏯',label:'社長の豪邸',color:'#d3c0ea'},{k:'trip',icon:'🚌',label:'社員旅行',color:'#9ee6ef'},
+  {k:'house',icon:'🏡',label:'地元に家を建てる',color:'#d3c0ea'},{k:'trip',icon:'🚌',label:'社員旅行',color:'#9ee6ef'},
 ];
 async function lifeEvent(i,node){
   const p=G.players[i]; p.pax=p.pax||[];
@@ -1511,11 +1525,20 @@ async function lifeEvent(i,node){
       else{const v=round100(base*(.2+Math.random()*.4));sfx('bad');fxShake();fxFloat(node,'-'+fmt(v),'#eb5757');await fxBanner('red','📉','株価暴落…',`損切りして -${fmt(v)}`);log(`📉 ${p.name}：株で損 -${fmt(v)}`);await pay(i,v)}
       break;}
     case 'house':{
-      const cost=round100(5000*yf()*(1+p.pax.length*.2));
-      if(p.money<cost){await say(`🏯 社長の豪邸を建てたい…でも ${fmt(cost)} が足りない！`,T);break}
-      p.money-=cost; p.house=(p.house||0)+round100(cost*1.3); renderAll(); fxHearts(['🏯','🎉','✨','🔨']);
-      await fxStamp('豪邸 完成！','#7b4fa8');
-      await say(`🏯 社長の豪邸が完成！ ${fmt(cost)} 支払い<br>資産価値 <b>${fmt(round100(cost*1.3))}</b>（総資産にふくまれる）`,T);break;}
+      const rank=[...G.players.keys()].sort((x,y)=>totalAssets(y)-totalAssets(x)).indexOf(i), np=G.players.length;
+      const maxTier=np===1?4:Math.max(1,4-Math.round(rank*3/(np-1)));
+      const cur=p.houseTier||0, curCost=cur?HOME_TIERS[cur].cost*yf():0;
+      let tier=0; for(let t=maxTier;t>cur;t--){if(p.money>=round100(HOME_TIERS[t].cost*yf()-curCost)){tier=t;break}}
+      const home=NODES[p.home].name;
+      if(cur>=maxTier){await say(`🏡 ${home}の家をもっと立派にしたい…けど、今の順位（${rank+1}位）じゃこれ以上は建てられない！<br><small>順位を上げるともっと豪華な家にできるよ</small>`,T);break}
+      if(!tier){await say(`🏡 ${home}に${HOME_TIERS[maxTier].name}を建てたい…でもお金が足りない！`,T);break}
+      const t=HOME_TIERS[tier], cost=round100(t.cost*yf()-curCost), value=round100(t.cost*yf()*1.3);
+      p.money-=cost; p.houseTier=tier; p.house=value; renderAll(); focusNode(p.home);
+      fxHearts(['🏡','🎉','✨','🔨']); fxCoins(tier*8);
+      await fxStamp(`${t.name} 完成！`,p.color,1800);
+      log(`🏡 ${p.name}：${home}に${t.name}を建てた -${fmt(cost)}`);
+      await say(`🏡 地元の<b>${home}</b>に<b>${t.name}</b>が完成！${cur?'（建てかえ）':''}<br>建築費 ${fmt(cost)}　資産価値 <b>${fmt(value)}</b><br><small>${rank+1}位だから${t.name}まで建てられた。地元に止まると帰省ボーナスが増えるよ</small>`,T);
+      focusNode(p.pos);break;}
     case 'boya':{
       const props=propsOf(i).filter(x=>!SHOPS[x].gas);
       sfx('bad'); fxShake(); fxFlash('rgba(255,120,40,.4)');
@@ -1940,7 +1963,7 @@ async function arrive(i){
 }
 
 /* 物件 */
-function buyPrice(i,sid){return G.players[i].coupon?round100(SHOPS[sid].price/2):SHOPS[sid].price}
+function buyPrice(i,sid){const p=G.players[i];let v=SHOPS[sid].price;if(p.home===SHOPS[sid].city)v=round100(v*.8);return p.coupon?round100(v/2):v}
 function shopRow(sid,i,pend){
   const s=SHOPS[sid], o=G.owner[sid], p=G.players[i];
   const inc=Math.round(s.price*s.rate/100);
@@ -1953,6 +1976,9 @@ function shopRow(sid,i,pend){
 }
 async function cityVisit(i,node){
   const p=G.players[i];
+  if(node===p.home){const t=p.houseTier||0, v=round100((300+t*700)*yf());p.money+=v;renderAll();fxCoins(10+t*5,node);fxFloat(node,'+'+fmt(v),'#27ae60');
+    log(`🏠 ${p.name}：地元に帰省 +${fmt(v)}`);
+    await fxBanner('life','🏠','地元に帰ってきた！',t?`${HOME_TIERS[t].name}で家族とくつろいだ　+${fmt(v)}`:`地元のみんなが大歓迎！ 差し入れ +${fmt(v)}`,1900)}
   if((p.pax||[]).includes('hitch')){const n=p.pax.filter(x=>x==='hitch').length;p.pax=p.pax.filter(x=>x!=='hitch');const v=round100(n*rand(6,14)*100*yf());p.money+=v;p.coupon=(p.coupon||0)+n;renderAll();
     log(`🤝 ${p.name}：取引先と商談成立 +${fmt(v)}・半額券ゲット`);fxCoins(10,node);fxFloat(node,'+'+fmt(v),'#27ae60');await fxBanner('life','🤝','商談成立！',`${NODES[node].name}でお礼 +${fmt(v)}　🎫お店半額券ゲット`,2000)}
   await refuel(i,node);
