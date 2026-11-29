@@ -271,6 +271,7 @@ button:active{transform:translateY(2px)}
 .fx-banner .tt{-webkit-text-stroke:2px rgba(0,0,0,.25);paint-order:stroke fill;letter-spacing:.03em}
 .fx-coin{width:26px;height:26px;margin:-13px;background:radial-gradient(circle at 32% 30%,#fffbd0,#ffd84a 45%,#e6a400 75%,#b87800);border:2px solid #9a6400;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18),inset 0 2px 0 rgba(255,255,255,.7),0 3px 5px rgba(0,0,0,.35);color:#9a6400;font-size:14px;font-weight:900;display:flex;align-items:center;justify-content:center;line-height:1}
 .fx-stamp{outline:3px solid currentColor;outline-offset:-14px;background:radial-gradient(circle,#fff 55%,#fff6dd);text-shadow:0 2px 0 rgba(255,255,255,.9),0 0 18px rgba(255,210,80,.9);box-shadow:0 0 0 4px #fff,0 0 30px rgba(255,200,60,.8),0 14px 34px rgba(0,0,0,.35)}
+.fx-card{animation:fxFade 1.9s both}
 .fx-card .rays{position:absolute;left:50%;top:50%;width:520px;height:520px;margin:-260px 0 0 -260px;background:repeating-conic-gradient(rgba(255,226,120,.35) 0 8deg,transparent 8deg 20deg);border-radius:50%;-webkit-mask:radial-gradient(circle,#000 30%,transparent 70%);mask:radial-gradient(circle,#000 30%,transparent 70%);animation:spinring 7s linear infinite}
 .fx-card .b{background:radial-gradient(circle at 50% 40%,#3a5a8a,#1a2a48);box-shadow:0 0 0 4px #d4a83a,0 0 0 7px #fff3c0,0 14px 40px rgba(0,0,0,.45);border:none}
 .fx-card .b .emb{width:110px;height:110px;border-radius:50%;border:4px solid #d4a83a;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:40px;background:radial-gradient(#2a4a7a,#132038)}
@@ -290,6 +291,9 @@ button:active{transform:translateY(2px)}
 .cube .f3{transform:rotateX(90deg) translateZ(36px)}.cube .f4{transform:rotateX(-90deg) translateZ(36px)}
 @keyframes spin3d{0%{transform:rotateX(0) rotateY(0) rotateZ(0)}100%{transform:rotateX(720deg) rotateY(360deg) rotateZ(180deg)}}
 #dice .sum{position:relative;background:linear-gradient(#ffcf5c,#f5a800 55%,#e08900);border:3px solid #fff;box-shadow:0 4px 0 #a86200,0 0 24px rgba(255,200,60,.8);text-shadow:0 2px 0 rgba(140,70,0,.5);animation:ar-pop .35s both}
+.feed{width:100%;max-width:560px;border-left:6px solid var(--pc);background:#fff;border-radius:10px;padding:6px 10px;box-shadow:0 2px 6px rgba(0,0,0,.1)}
+.feed .fh{font-weight:900;font-size:14px;margin-bottom:2px}
+.feed .fi{font-size:13px;color:#263445;padding:2px 0;border-top:1px dashed #e3e3e3;animation:ar-pop .3s both;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #modal{position:fixed;inset:0;background:rgba(10,15,25,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
 #modal .box{background:#fff;border-radius:18px;max-width:560px;width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.35);animation:pop .18s ease-out}
 @keyframes pop{from{transform:scale(.9);opacity:0}}
@@ -355,7 +359,7 @@ button:active{transform:translateY(2px)}
       <b>あそびかた</b><br>
       🎲 サイコロをふって日本中の道をドライブ。光ったマスから止まる場所を選べるよ。<br>
       🏁 <b>目的地</b>に一番乗りすると賞金ゲット！<br>
-      ⛽ <b>ガソリン</b>は1マス1L（フェリーの航路では船に乗るのでガソリン不要）。都市かSAに止まると<b>無料で満タン</b>。空になるとガス欠で出張費がかかる！<br>
+      ⛽ <b>ガソリン</b>は1マス1L（フェリーの航路では船に乗るのでガソリン不要）。都市かSAに止まると<b>無料で満タン</b>。空になると走行中にロードサービスが来て満タンに（出張費がかかる。ガソリンスタンドを持っていれば無料）<br>
       🏪 都市の<b>お店</b>を買うと毎年3月に収益が入る。全部買い占めると2倍！ 💎<b>当たり物件</b>はとくに高収益。🚀<b>スタートアップ</b>は最初は赤字だけど、決算で20%の確率で急成長→保有か売却を選べる！ <b>ガソリンスタンド</b>を持っていると、ライバルが給油するたびに手数料が入り、ガス欠のときは無料でレッカーしてもらえる。<br>
       📦 都市で<b>配達の依頼</b>を受けて、名産品を届け先まで運ぶと報酬！<br>
       🚙 地図の<b>🚙マークの都市</b>（カーディーラー）で車を買いかえ！ ワゴン・トラックは荷物をたくさん積める、SUVは雪に強い、スポーツカーはサイコロ+1個！<br>
@@ -622,10 +626,19 @@ const CARDS = {
   freegas:{ic:'🎫',name:'ガス欠保険',desc:'3か月のあいだ、ガス欠してもロードサービスがタダ',price:2000},
   ghostsend:{ic:'📮',name:'ゴースト宅配便',desc:'ブスブスを好きなライバルに送りつける',price:8000},
   debt:  {ic:'📜',name:'借金帳消し',desc:'借金がある人の借金をゼロにする（全員）',price:0},
+  tpass3:{ic:'🎟️',name:'ターボ回数券（あと3回）',desc:'サイコロ+1個。3回使える',price:2000,move:true},
+  tpass2:{ic:'🎟️',name:'ターボ回数券（あと2回）',desc:'サイコロ+1個。あと2回使える',price:0,move:true},
+  tpass1:{ic:'🎟️',name:'ターボ回数券（あと1回）',desc:'サイコロ+1個。あと1回使える',price:0,move:true},
+  npass3:{ic:'🎫',name:'ニトロ周遊パス（あと3回）',desc:'サイコロ+2個。3回使える',price:6000,move:true},
+  npass2:{ic:'🎫',name:'ニトロ周遊パス（あと2回）',desc:'サイコロ+2個。あと2回使える',price:0,move:true},
+  npass1:{ic:'🎫',name:'ニトロ周遊パス（あと1回）',desc:'サイコロ+2個。あと1回使える',price:0,move:true},
+  jpass3:{ic:'🗺️',name:'ぴったり定期券（あと3回）',desc:'進む数を1〜6から選べる。3回使える',price:4000,move:true},
+  jpass2:{ic:'🗺️',name:'ぴったり定期券（あと2回）',desc:'進む数を1〜6から選べる。あと2回使える',price:0,move:true},
+  jpass1:{ic:'🗺️',name:'ぴったり定期券（あと1回）',desc:'進む数を1〜6から選べる。あと1回使える',price:0,move:true},
   omamori:{ic:'🔰',name:'お守り',desc:'ブスブスのいたずらを1回防ぐ（持ってるだけで自動）',price:1500,passive:true},
 };
-const YELLOW_TABLE = {turbo:26,nitro:11,jet:3,rocket:1,just:11,warp:7,can:13,oharai:6,toll:7,jaf:9,bonus:14,slow:5,park:3,check:4,summit:3,scatter:4,oil:5,buyout:4,copy:4,lucky:4,freegas:6,ghostsend:2,debt:3,omamori:6};
-const SHOP_LIST = ['turbo','nitro','just','warp','can','oharai','toll','jaf','slow','park','check','summit','scatter','oil','buyout','copy','lucky','freegas','ghostsend','omamori'];
+const YELLOW_TABLE = {tpass3:6,npass3:2,jpass3:3,turbo:26,nitro:11,jet:3,rocket:1,just:11,warp:7,can:13,oharai:6,toll:7,jaf:9,bonus:14,slow:5,park:3,check:4,summit:3,scatter:4,oil:5,buyout:4,copy:4,lucky:4,freegas:6,ghostsend:2,debt:3,omamori:6};
+const SHOP_LIST = ['tpass3','npass3','jpass3','turbo','nitro','just','warp','can','oharai','toll','jaf','slow','park','check','summit','scatter','oil','buyout','copy','lucky','freegas','ghostsend','omamori'];
 // 車：dice=基本のサイコロ数, tank=タンク(L), cargo=積める荷物の数
 const CARS = {
   kei:   {name:'軽自動車',dice:1,tank:18,cargo:1,seats:4,price:0,desc:'最初の相棒。小さくて身軽'},
@@ -712,7 +725,7 @@ const owns=(cat,k)=>k==='none'||k==='normal'||k==='default'||PROF.owned.includes
 const ghostIc=()=>GHOSTS[(G&&G.ghostSkin)||PROF.ghost||'default'].ic;
 const PNAMES = ['あなた','CPUたろう','CPUはなこ','CPUじろう'];
 const HAND_MAX = 8;
-const SAVE_KEY = 'nippon-drive-save-v12';
+const SAVE_KEY = 'nippon-drive-save-v13';
 
 /* =========================================================
    マップ生成（固定シードで毎回同じ）
@@ -1211,14 +1224,18 @@ let pickHandler=null;
 function log(msg){
   G.log.unshift(msg); if(G.log.length>60)G.log.length=60;
   renderLog();
+  const fl=document.getElementById('feedList');
+  if(fl&&G&&!isHumanTurn()){const d=document.createElement('div');d.className='fi';d.textContent=msg;fl.appendChild(d);while(fl.children.length>4)fl.firstChild.remove()}
 }
+function cpuFeed(i){const p=G.players[i];setActions(`<div class="feed" style="--pc:${p.color}"><div class="fh">🤖 ${esc(p.name)}社長の番</div><div id="feedList"></div></div>`)}
 function renderLog(){$('#log').innerHTML=G.log.map(m=>`<div>${m}</div>`).join('')}
 let toastTimer;
 async function toast(msg,ms=1300){
   const t=$('#toast'); t.innerHTML=msg; t.classList.add('show');
+  if(G&&!isHumanTurn()){const plain=msg.replace(/<[^>]+>/g,'');const fl=document.getElementById('feedList');if(fl&&!(fl.lastChild&&fl.lastChild.textContent===plain)){const d=document.createElement('div');d.className='fi';d.textContent=plain;fl.appendChild(d);while(fl.children.length>4)fl.firstChild.remove()}}
   clearTimeout(toastTimer);
   if(tapMode()) await waitTap();
-  else await new Promise(r=>setTimeout(r,ms*(G&&!isHumanTurn()?G.speed:msgMul())));
+  else await new Promise(r=>setTimeout(r,G&&!isHumanTurn()?Math.max(900,ms*G.speed):ms*msgMul()));
   t.classList.remove('show');
   await new Promise(r=>setTimeout(r,120));
 }
@@ -1492,7 +1509,7 @@ function fxFlash(color){const d=fxEl('','fx-flash');d.style.background=color;set
 async function fxBanner(kind,icon,title,sub,ms=1700){const t=fxDur(ms);const d=fxEl(`<span class="ic">${icon}</span><div><div class="tt">${title}</div>${sub?`<div class="sub">${sub}</div>`:''}</div>`,'fx-banner fx-'+kind);
   if(tapMode()){d.style.animation='fxBanIn .35s ease both';await waitTap();d.style.animation='fxBanOut .35s ease both';await fxDone(d,350);return}
   d.style.animationDuration=t+'ms';await fxDone(d,t)}
-async function fxCard(c){const t=fxDur(1900);const cat=CARDS[c].move?['移動','#2f7fe0']:['slow','park','check','oil','toll','summit','scatter'].includes(c)?['妨害','#e8453c']:['oharai','jaf','omamori','freegas','can'].includes(c)?['防御','#27ae60']:['特殊','#9b51e0'];
+async function fxCard(c){const t=fxDur(1900);setTimeout(()=>{const e=document.querySelector('.fx-card:last-child');if(e)e.style.animationDuration=t+'ms'},0);const cat=CARDS[c].move?['移動','#2f7fe0']:['slow','park','check','oil','toll','summit','scatter'].includes(c)?['妨害','#e8453c']:['oharai','jaf','omamori','freegas','can'].includes(c)?['防御','#27ae60']:['特殊','#9b51e0'];
   const d=fxEl(`<div class="rays"></div><div class="in" style="animation-duration:${t}ms"><div class="b"><div class="emb">🚗<span>DRIVE<br>CARD</span></div></div><div class="f"><div class="cat" style="background:${cat[1]}">${cat[0]}カード</div><div class="icn">${CARDS[c].ic}</div><b>${CARDS[c].name}</b><small>${CARDS[c].desc}</small></div></div>`,'fx-card');sfx('card');setTimeout(()=>{d.classList.add('open');sfx('jingle')},t*.4);await fxDone(d,t)}
 async function fxGhost(text,ms=1900){const t=fxDur(ms);sfx('ghost');const d=fxEl(`<div class="g">${ghostIc()}</div><div class="t">${text}</div>`,'fx-ghost');d.style.animationDuration=t+'ms';d.querySelector('.g').style.animationDuration=t+'ms';fxShake();await fxDone(d,t)}
 async function fxStamp(text,color='#e8453c',ms=1500){const t=fxDur(ms);const d=fxEl(text,'fx-stamp');d.style.color=color;d.style.borderColor=color;d.style.animationDuration=t+'ms';setTimeout(()=>{fxShake();sfx('dice')},t*.18);await fxDone(d,t)}
@@ -1760,7 +1777,7 @@ async function playTurn(i){
 async function turnBody(i){
   const p=G.players[i];
   setZoom(PLAY_Z()); renderAll(); focusNode(p.pos);
-  setActions('');
+  if(p.human) setActions(''); else cpuFeed(i);
   await turnCutin(i);
   if(!p.human&&CPUCHARS[p.char]&&CPUCHARS[p.char].line.length&&Math.random()<.35) await toast(`💬 ${esc(p.name)}「${pick(CPUCHARS[p.char].line)}」`,1100);
   if(p.skip>0){p.skip--;renderAll();await say(`${esc(p.name)} は今月お休み…💤`);return}
@@ -1772,6 +1789,7 @@ async function turnBody(i){
     return;
   }
   let steps = act.steps!=null ? act.steps : await rollDice(act.dice||baseDice(i));
+  if(!p.human) log(`🎲 ${p.name}：${steps}マス進む`);
   if(p.slow>0){p.slow--; if(steps>2){steps=2;await toast(`🐢 大渋滞にはまって 2マスしか進めない…`,1000)}}
   if(act.steps==null && G.fx.jam===mi()){const n=act.dice||baseDice(i);steps=Math.max(1,steps-n);await toast(`🚙🚙🚙 渋滞中… ${n}マス減って ${steps}マス`,1000)}
   await moveFlow(i,steps);
@@ -1801,53 +1819,30 @@ function nearestCityName(node){
 const landCost=path=>path.filter(n=>!onSea(n)).length;
 async function moveFlow(i,steps){
   const p=G.players[i];
-  const want=steps;
-  let ends=null;
-  for(let s2=steps;s2>=1;s2--){
-    const e=computeEndpoints(p.pos,s2);
-    for(const [k,path] of [...e]) if(landCost(path)>p.fuel) e.delete(k);
-    if(e.size){ends=e;steps=s2;break}
-  }
-  if(!ends){
-    if(!computeEndpoints(p.pos,1).size){await say(`🚧 通行止めで動けない…`);return}
-    if(await gasOut(i)) await cityVisit(i,p.pos);return}
-  if(steps<want) await say(`⛽ ガソリンが足りない！ <b>${steps}マス</b>しか進めない…<br><small>（フェリーの航路はガソリンを使わないよ）</small>`,{title:'⛽ ガソリン不足'});
+  const ends=computeEndpoints(p.pos,steps);
+  if(!ends.size){await say(`🚧 通行止めで動けない…`);return}
   let target;
   if(ends.size===1) target=[...ends.keys()][0];
   else if(p.human) target=await humanPick(i,ends);
   else {await sleep(300);target=cpuPickEnd(i,ends)}
   const path=ends.get(target);
+  if(!p.human) log(`🚗 ${p.name}：${nearestCityName(target)}の${TYPE_NAME[NODES[target].type]}へ`);
   await animateMove(i,path);
-  p.fuel=Math.max(0,p.fuel-landCost(path)); renderHUD();
-  if(p.fuel===0 && steps<want){if(await gasOut(i)){await cityVisit(i,p.pos);return}}
+  renderHUD();
   await landOn(i,target);
 }
-async function gasOut(i){
+// 走行中にガス欠 → ロードサービスが満タンにしてそのまま走り続ける
+async function roadService(i){
   sfx('bad'); fxShake();
   const p=G.players[i], tank=CARS[p.car].tank;
-  const fee=(p.freeGas!=null&&p.freeGas>=mi())?0:round100(1000*yf()*fuelMult());
-  const Dd=distFrom(G.dest), Dp=distFrom(p.pos);
-  const mine=CITY_NODES.filter(c=>G.owner[NODES[c].gas]===i).sort((a,b)=>Dp[a]-Dp[b]);
-  let tow=false;
-  if(mine.length){
-    const to=mine[0], back=Dd[to]-Dd[p.pos];
-    if(p.human){
-      tow=await modal({title:'⛽ ガス欠！ どうする？',html:`<p>ガソリンが空っぽになってしまった！</p>
-        <div class="job"><div class="n"><b>🛠️ その場でロードサービス</b><small>出張費 ${fee?fmt(fee):'0円（ガス欠保険）'}・満タンにしてもらってここから再出発</small></div></div>
-        <div class="job"><div class="n"><b>🚚 自社スタンドへ無料レッカー</b><small>${NODES[to].name}へ運んでもらって満タン・お店にも寄れる<br>目的地まで ${Dd[to]}マス（今は${Dd[p.pos]}マス）${back>0?`<b style="color:#eb5757">　${back}マス遠くなる</b>`:''}</small></div></div>`,
-        buttons:[{label:'🛠️ その場で給油',value:false},{label:'🚚 レッカー',value:true,cls:'primary'}]});
-    }else tow=back<=3||p.money<fee;
-    if(tow){
-      log(`🚚 ${p.name}：ガス欠→自社スタンドのある${NODES[to].name}へ無料レッカー`);
-      await fxBanner('blue','🚚','無料レッカー！',`自社スタンドのある${NODES[to].name}まで運んでもらった`,1800);
-      p.pos=to; p.fuel=tank; renderAll(); focusNode(to); return true;
-    }
-  }
+  const ownSt=CITY_NODES.some(c=>G.owner[NODES[c].gas]===i), ins=p.freeGas!=null&&p.freeGas>=mi();
+  const fee=(ownSt||ins)?0:round100(1000*yf()*fuelMult());
   p.fuel=tank; renderHUD();
-  if(!fee){log(`🎫 ${p.name}：ガス欠保険でロードサービス無料`);await fxBanner('blue','🎫','ガス欠…でも保険でタダ！','ロードサービスが満タンにしてくれた',1800);return false}
+  if(!fee){log(`🛠️ ${p.name}：ガス欠→${ownSt?'自社スタンドの':'保険で'}ロードサービス（無料）`);
+    await fxBanner('blue',ownSt?'🚚':'🎫','ガス欠！ でも無料で満タン',ownSt?'自社スタンドのロードサービスが駆けつけた':'ガス欠保険でロードサービス無料',1600);return}
   fxFloat(p.pos,'-'+fmt(fee),'#eb5757'); log(`🛠️ ${p.name}：ガス欠でロードサービス -${fmt(fee)}`);
-  await fxBanner('red','🛠️','ガス欠！ ロードサービス',`満タンにしてもらった　出張費 -${fmt(fee)}`,1800);
-  await pay(i,fee); return false;
+  await fxBanner('red','🛠️','ガス欠！ ロードサービス',`満タンにしてもらってそのまま走る　出張費 -${fmt(fee)}`,1700);
+  await pay(i,fee);
 }
 // 給油（都市のスタンド or SA）
 async function refuel(i,node){
@@ -1929,6 +1924,7 @@ async function animateMove(i,path){
   tokEls[i].classList.add('moving');
   let passed=false;
   for(const n of path){
+    if(!onSea(n)){if(p.fuel<=0) await roadService(i); p.fuel--;}
     p.pos=n; renderTokens(); focusNode(n); sfx('step');
     await sleep(170);
     if(NODES[n].type==='city'&&p.jobs.some(j=>j.to===n)) await checkDelivery(i,n);
@@ -1970,9 +1966,16 @@ async function landOn(i,node){
     case 'yellow':{
       sfx('card');
       const c=wpick(YELLOW_TABLE);
-      if(p.cards.length>=HAND_MAX){await say(`🟡 黄マス！ ${CARDS[c].ic}${CARDS[c].name}カード…だけど手札がいっぱいで受け取れなかった`,{title:'🟡 黄マス'});break}
-      p.cards.push(c); renderHUD(); log(`🟡 ${p.name}：${CARDS[c].name}カードを手に入れた`);
       await fxCard(c);
+      if(p.cards.length>=HAND_MAX){
+        let k=-1;
+        if(p.human) k=await modal({title:`🃏 手札がいっぱい！（${HAND_MAX}枚）`,html:`<p>${CARDS[c].ic} <b>${CARDS[c].name}</b> をもらうには、どれか1枚を捨ててね。</p>`,
+          buttons:[{label:'もらわない',value:-1},...p.cards.map((x,j)=>({label:`${CARDS[x].ic}${CARDS[x].name}を捨てる`,value:j,cls:'primary'}))]});
+        if(k<0){log(`🟡 ${p.name}：手札がいっぱいで${CARDS[c].name}カードを見送り`);if(!p.human)await toast(`🟡 ${esc(p.name)}：手札がいっぱいで受け取れず`,1000);break}
+        log(`🗑️ ${p.name}：${CARDS[p.cards[k]].name}カードを捨てた`); p.cards.splice(k,1);
+      }
+      p.cards.push(c); renderHUD(); log(`🟡 ${p.name}：${CARDS[c].name}カードを手に入れた`);
+      await fxBanner('gold',CARDS[c].ic,`${CARDS[c].name}`,`カードをゲット！ ${CARDS[c].desc}`,1500);
       break;}
     case 'life':
       await lifeEvent(i,node);
@@ -2068,7 +2071,7 @@ function shopRow(sid,i,pend){
   else if(pend===sid) right=`<span class="cf"><button data-no="1">やめる</button><button class="primary" data-ok="${sid}">買う</button></span>`;
   else right=`<button class="primary" data-buy="${sid}" ${p.money<buyPrice(i,sid)?'disabled':''}>${p.coupon?'半額 '+fmt(buyPrice(i,sid)):'買う'}</button>`;
   if(pend===sid) return `<div class="shop pend"><div class="n"><b>「${s.name}」を ${fmt(buyPrice(i,sid))} で買う？</b><small>所持金 ${fmt(p.money)} → ${fmt(p.money-buyPrice(i,sid))}　年${fmt(inc)}の収益</small></div>${right}</div>`;
-  return `<div class="shop"><div class="n"><b>${s.name}</b><small>${fmt(s.price)}　収益率${s.rate}%（年${fmt(inc)}）${s.gas?'<br>＋ライバルがここで給油すると手数料が入る／ガス欠のとき無料レッカー':''}${s.jackpot?'<br><b style="color:#c98a00">💎 当たり物件！ 値段以上の収益</b>':''}${s.startup?(G.su[sid]?'<br><b style="color:#7b4fa8">🦄 急成長した人気企業</b>':`<br><b style="color:#7b4fa8">🚀 スタートアップ：最初は${s.rate<0?'赤字':'収益ゼロ'}。毎年の決算で${Math.round(STARTUP_GROW*100)}%の確率で急成長！</b>`):''}</small></div>${right}</div>`;
+  return `<div class="shop"><div class="n"><b>${s.name}</b><small>${fmt(s.price)}　収益率${s.rate}%（年${fmt(inc)}）${s.gas?'<br>＋ライバルがここで給油すると手数料が入る／ガス欠のロードサービスが無料に':''}${s.jackpot?'<br><b style="color:#c98a00">💎 当たり物件！ 値段以上の収益</b>':''}${s.startup?(G.su[sid]?'<br><b style="color:#7b4fa8">🦄 急成長した人気企業</b>':`<br><b style="color:#7b4fa8">🚀 スタートアップ：最初は${s.rate<0?'赤字':'収益ゼロ'}。毎年の決算で${Math.round(STARTUP_GROW*100)}%の確率で急成長！</b>`):''}</small></div>${right}</div>`;
 }
 async function cityVisit(i,node){
   const p=G.players[i];
@@ -2193,7 +2196,8 @@ async function cardShop(i){
 async function cpuCardShop(i){
   const p=G.players[i];
   const offer=[...SHOP_LIST].sort(()=>Math.random()-.5).slice(0,5);
-  const want=p.char==='cardshark'?['park','slow','oil','check','summit','nitro','turbo','can']:['oharai','can','nitro','turbo','jaf','just','toll'];
+  const want0=p.char==='cardshark'?['park','slow','oil','check','summit','nitro','turbo','can']:['oharai','can','nitro','turbo','jaf','just','toll'];
+  const want=[...(p.money>15000*yf()?['npass3']:[]),'tpass3',...want0];
   const bought=[];
   for(const c of want){
     if(!offer.includes(c))continue;
@@ -2295,6 +2299,17 @@ async function useCard(i,idx){
       const m=round100(rand(10,40)*100*yf()); p.money+=m; renderHUD();
       await say(`💰 臨時ボーナス！ ${fmt(m)} もらった！`); return null;
     }
+    case 'tpass3': case 'tpass2': case 'tpass1': case 'npass3': case 'npass2': case 'npass1': case 'jpass3': case 'jpass2': case 'jpass1':{
+      const kind=c[0], left=+c[5]-1;
+      if(left>0) p.cards.splice(idx,0,c.slice(0,5)+left); renderHUD();
+      const tail=left>0?`（あと${left}回）`:'（使いきり）';
+      if(kind==='t'){await toast(`🎟️ ${esc(p.name)}：ターボ回数券！ サイコロ${baseDice(i)+1}個！${tail}`,1000);return {dice:baseDice(i)+1}}
+      if(kind==='n'){await toast(`🎫 ${esc(p.name)}：ニトロ周遊パス！ サイコロ${baseDice(i)+2}個！${tail}`,1000);return {dice:baseDice(i)+2}}
+      let n;
+      if(p.human){n=await modal({title:'🗺️ いくつ進む？',html:`<p style="text-align:center">進むマス数を選んでね${tail}</p>`,buttons:[1,2,3,4,5,6].map(v=>({label:String(v),value:v,cls:'primary'}))})}
+      else {const d=distFrom(G.dest)[p.pos];n=Math.min(6,Math.max(1,d),Math.max(1,p.fuel))}
+      await toast(`🗺️ ぴったり ${n}マス！${tail}`,900); return {steps:n};
+    }
     case 'rocket': await toast(`🛸 ${esc(p.name)}：UFOにさらわれて… サイコロ${baseDice(i)+5}個！`,1100); return {dice:baseDice(i)+5};
     case 'slow':
       rivals(i).forEach(j=>G.players[j].slow=3); renderHUD();
@@ -2386,10 +2401,11 @@ async function cpuAction(i){
   if(has('check')>=0 && rv.reduce((a,j)=>a+G.players[j].cards.length,0)>=5) await use('check');
   if(d>minR+12 && has('scatter')>=0){const r=await use('scatter');if(r)return r}
   if(d>=14 && has('rocket')>=0) return await useCard(i,has('rocket'));
-  if(d<=6 && has('just')>=0) return await useCard(i,has('just'));
+  const hasAny=list=>{for(const c of list){const k=p.cards.indexOf(c);if(k>=0)return k}return -1};
+  if(d<=6){const k=hasAny(['jpass1','jpass2','jpass3','just']);if(k>=0) return await useCard(i,k)}
   if(d>=22 && has('warp')>=0 && Math.random()<.5) return await useCard(i,has('warp'));
-  if(d>=14){for(const c of ['jet','nitro']) if(has(c)>=0) return await useCard(i,has(c))}
-  if(d>=7 && has('turbo')>=0) return await useCard(i,has('turbo'));
+  if(d>=14){const k=hasAny(['jet','npass1','npass2','npass3','nitro']);if(k>=0) return await useCard(i,k)}
+  if(d>=7){const k=hasAny(['tpass1','tpass2','tpass3','turbo']);if(k>=0) return await useCard(i,k)}
   return {dice:baseDice(i)};
 }
 
