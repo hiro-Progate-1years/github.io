@@ -355,6 +355,7 @@ button:active{transform:translateY(2px)}
     <button class="primary go" id="startBtn">エンジン始動！</button>
     <button class="go" id="resumeBtn" hidden>つづきから</button>
     <div class="trow"><button class="go" id="shopBtn">🛒 ショップ <small id="ptLabel"></small></button><button class="go" id="installBtn" hidden>📲 アプリにする</button></div>
+    <div style="text-align:right;margin-top:8px"><button id="secretBtn" style="font-size:12px;padding:5px 10px;opacity:.6">🔒</button></div>
     <div class="rules">
       <b>あそびかた</b><br>
       🎲 サイコロをふって日本中の道をドライブ。光ったマスから止まる場所を選べるよ。<br>
@@ -362,7 +363,7 @@ button:active{transform:translateY(2px)}
       ⛽ <b>ガソリン</b>は1マス1L（フェリーの航路では船に乗るのでガソリン不要）。都市かSAに止まると<b>無料で満タン</b>。空になると走行中にロードサービスが来て満タンに（出張費がかかる。ガソリンスタンドを持っていれば無料）<br>
       🏪 都市の<b>お店</b>を買うと毎年3月に収益が入る。全部買い占めると2倍！ 💎<b>当たり物件</b>はとくに高収益。🚀<b>スタートアップ</b>は最初は赤字だけど、決算で20%の確率で急成長→保有か売却を選べる！ <b>ガソリンスタンド</b>を持っていると、ライバルが給油するたびに手数料が入り、ガス欠のときは無料でレッカーしてもらえる。<br>
       📦 都市で<b>配達の依頼</b>を受けて、名産品を届け先まで運ぶと報酬！<br>
-      🚙 地図の<b>🚙マークの都市</b>（カーディーラー）で車を買いかえ！ ワゴン・トラックは荷物をたくさん積める、SUVは雪に強い、スポーツカーはサイコロ+1個！<br>
+      🚙 地図の<b>🚙マークの都市</b>（カーディーラー）で車を買いかえ！ ワゴン・トラックは荷物をたくさん積める、SUVは雪に強い、スポーツカーはサイコロ+1個、電気自動車はガソリン不要！<br>
       🏁 目的地には<b>ぴったりの目</b>で止まらないと到着にならないよ（通りすぎはダメ）<br>
       💗 <b>人生マス</b>で社長ルーレット！ 結婚・子ども・進学・独立・孫・離婚の危機まで、ライフステージで中身が変わる！ 家族は決算でボーナス！<br>
       🏠 社長それぞれに<b>地元</b>がある！ 止まると帰省ボーナス、地元のお店は2割引き。人生マスで地元に家を建てよう（順位が高いほど豪華）<br>
@@ -647,6 +648,8 @@ const CARS = {
   camper:{name:'キャンピングカー',dice:1,tank:30,cargo:2,seats:6,price:18000,desc:'車中泊で節約：赤マスの支払いが半分'},
   truck: {name:'トラック',dice:1,tank:36,cargo:5,seats:3,price:16000,desc:'配達のプロ：荷物5つ・配達報酬1.5倍'},
   sports:{name:'スポーツカー',dice:2,tank:20,cargo:1,seats:2,price:35000,desc:'サイコロ+1個（いつも2個ふれる）！ ただしタンクが小さい'},
+  ev:    {name:'電気自動車',dice:1,tank:99,cargo:2,seats:5,price:22000,ev:true,desc:'ガソリン不要！ ガス欠の心配ゼロ。ブスブスにガソリンを吸われることもない'},
+  cheat: {name:'👑 オーナー特別車',dice:3,tank:99,cargo:8,seats:8,price:0,ev:true,secret:true,desc:'サイコロ3個・ガソリン不要・荷物8・8人乗り・赤マス半額・雪に強い・ブスブスのいたずら無効'},
 };
 const DEALERS = ['札幌','仙台','郡山','東京','名古屋','大阪','広島','福岡','鹿児島','那覇'];
 const FUEL_PRICE = 25;   // 1Lあたり(万円) ×年数補正
@@ -718,6 +721,7 @@ const GHOSTS={default:{name:'ノーマル',ic:'👻',price:0},pumpkin:{name:'か
   robot:{name:'ロボ',ic:'🤖',price:300},oni:{name:'鬼',ic:'👹',price:300},skull:{name:'ガイコツ',ic:'💀',price:400}};
 const SHOP_CATS=[['wrap','🎨 ラッピング',WRAPS],['pack','🃏 カードパック',PACKS],['cpu','🤖 CPUキャラ',CPUCHARS],['ghost','👻 ブスブス衣装',GHOSTS]];
 const PROFILE_KEY='nippon-drive-profile';
+let CHEAT_OK=false;
 let PROF={points:300,owned:[],ghost:'default',games:0};
 try{const v=JSON.parse(localStorage.getItem(PROFILE_KEY)||'null');if(v)PROF=Object.assign(PROF,v)}catch(e){}
 function saveProf(){try{localStorage.setItem(PROFILE_KEY,JSON.stringify(PROF))}catch(e){}}
@@ -937,6 +941,8 @@ function carSVG(color,type,wrap){
     case 'suv': b=`<rect x="-12" y="-18" width="16" height="2" fill="${K}"/><path d="M-16 1 L-16 -11 Q-16 -16 -12 -16 L6 -16 L11 -9 L15 -8 Q17 -7 17 -4 L17 1 Z" ${st}/><path d="M-13 -9 L-13 -14 L-3 -14 L-3 -9 Z M-1 -9 L-1 -14 L5 -14 L9 -9 Z" fill="${W}"/>`+wh(-9,5)+wh(10,5);break;
     case 'camper': b=`<path d="M-17 3 L-17 -17 Q-17 -20 -14 -20 L8 -20 Q11 -20 11 -17 L11 -10 L16 -8 Q17 -7 17 -4 L17 3 Z" ${st}/><rect x="-17" y="-7" width="28" height="3" fill="#fff" opacity=".8"/><rect x="-14" y="-17" width="7" height="6" rx="1" fill="${W}"/><rect x="-4" y="-17" width="7" height="6" rx="1" fill="${W}"/><path d="M11 -10 L11 -6 L15 -6 L13.5 -9 Z" fill="${W}"/>`+wh(-10)+wh(10);break;
     case 'truck': b=`<rect x="-19" y="-19" width="24" height="21" rx="2" fill="#f4f4f4" stroke="${K}" stroke-width="1.6"/><rect x="-19" y="-9" width="24" height="4" fill="${color}"/><path d="M6 3 L6 -14 L12 -14 L18 -6 L18 3 Z" ${st}/><path d="M8 -12 L11.5 -12 L15.5 -7 L8 -7 Z" fill="${W}"/>`+wh(-12)+wh(-4)+wh(12);break;
+    case 'ev': b=`<path d="M-17 3 L-17 -3 Q-16 -8 -9 -9 L-4 -14 L8 -14 L14 -8 Q18 -7 18 -2 L18 3 Z" ${st}/><path d="M-3 -8.5 L-1 -12.5 L4 -12.5 L4 -8.5 Z M6 -8.5 L6 -12.5 L8 -12.5 L11.5 -8.5 Z" fill="${W}"/><path d="M-9 -7 L-12 -1 L-9 -1 L-11 4 L-5 -3 L-8 -3 L-6 -7 Z" fill="#ffe14d" stroke="${K}" stroke-width=".8"/>`+wh(-10,3.8)+wh(11,3.8);break;
+    case 'cheat': b=`<path d="M-14 -6 L-24 -14 L-17 -4 Z M12 -6 L22 -14 L15 -4 Z" fill="#ffe680" stroke="${K}" stroke-width="1.2"/><path d="M-18 3 L-18 -3 Q-17 -7 -10 -7 L-5 -12 L6 -12 L13 -6 L18 -5 Q20 -4 20 0 L20 3 Z" ${st}/><path d="M-3 -6.5 L-1 -10 L5 -10 L9.5 -6.5 Z" fill="${W}"/><path d="M-6 -15 L-3 -19 L0 -15 L3 -19 L6 -15 L6 -12 L-6 -12 Z" fill="#ffd23f" stroke="${K}" stroke-width="1"/><path d="M-26 1 q4 -3 6 0 M-27 -2 q3 -2 5 0" stroke="#ff7a1a" stroke-width="2" fill="none"/>`+wh(-11,3.8)+wh(12,3.8);break;
     case 'sports': b=`<path d="M-18 -7 L-14 -7 L-14 -4" fill="none" stroke="${K}" stroke-width="2"/><path d="M-17 3 L-17 -3 Q-16 -6 -10 -6 L-5 -10 L5 -10 L12 -5 L17 -4 Q19 -3 19 0 L19 3 Z" ${st}/><path d="M-3 -6.5 L-1 -9 L4 -9 L8.5 -6 Z" fill="${W}"/><rect x="-12" y="-2" width="24" height="1.6" fill="#fff" opacity=".7"/>`+wh(-10,3.8)+wh(11,3.8);break;
     default: b=`<path d="M-15 3 L-15 -4 Q-15 -7 -11 -7 L-7 -7 L-3 -13 L7 -13 L11 -7 L13 -7 Q16 -7 16 -3 L16 3 Z" ${st}/><path d="M-5 -7.5 L-2 -11.5 L1.5 -11.5 L1.5 -7.5 Z M3.5 -7.5 L3.5 -11.5 L6.5 -11.5 L9 -7.5 Z" fill="${W}"/>`+wh(-8)+wh(9);
   }
@@ -1257,7 +1263,7 @@ function renderHUD(){
       <div class="nm"><i style="background:${q.color}"></i>${esc(q.name)}${q.human?'':' <small style="color:#999;font-weight:400">CPU</small>'}</div>
       <div class="money ${q.money<0?'neg':''}">💴 ${fmt(q.money)}</div>
       <div class="meta">資産 ${fmt(totalAssets(i))}</div>
-      <div class="meta">${CARS[q.car].name}　⛽<span class="fuel"><i style="width:${Math.round(q.fuel/CARS[q.car].tank*100)}%;background:${q.fuel<=6?'#eb5757':'#27ae60'}"></i></span>${q.fuel}L　📦${q.jobs.length}/${CARS[q.car].cargo}　👥${(q.pax||[]).length}/${CARS[q.car].seats-1}${q.coupon?'　🎫'+q.coupon:''}</div>
+      <div class="meta">${CARS[q.car].name}　${CARS[q.car].ev?'⚡EV':`⛽<span class="fuel"><i style="width:${Math.round(q.fuel/CARS[q.car].tank*100)}%;background:${q.fuel<=6?'#eb5757':'#27ae60'}"></i></span>${q.fuel}L`}　📦${q.jobs.length}/${CARS[q.car].cargo}　👥${(q.pax||[]).length}/${CARS[q.car].seats-1}${q.coupon?'　🎫'+q.coupon:''}</div>
       <div class="meta meta2">🏠${q.home!=null?NODES[q.home].name:'-'}${q.houseTier?'('+HOME_TIERS[q.houseTier].name+')':''}　🃏${q.cards.length}枚　🏪${propsOf(i).length}軒　🏁あと${D?D[q.pos]:'-'}${q.skip?'　💤休み':''}${q.slow?'　🐢'+q.slow:''}${q.freeGas!=null&&q.freeGas>=mi()?'　🎫':''}</div>
     </div>`).join('');
 }
@@ -1413,7 +1419,7 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('but
 function newGame(setup,years,speed,opts={}){
   const start=CITY_BY_NAME['東京'];
   G={year:1,month:4,turn:0,years,speed,
-    players:setup.map(s=>({name:s.name,color:s.color,human:s.human,pos:start,home:s.home&&CITY_BY_NAME[s.home]!=null?CITY_BY_NAME[s.home]:null,money:10000,cards:['turbo',...((PACKS[s.pack]||PACKS.none).cards)],skip:0,wrap:s.wrap||'none',char:s.char||'normal',car:'kei',fuel:CARS.kei.tank,jobs:[],pax:[],house:0,married:false})),
+    players:setup.map(s=>({name:s.name,color:s.color,human:s.human,pos:start,home:s.home&&CITY_BY_NAME[s.home]!=null?CITY_BY_NAME[s.home]:null,money:10000,cards:['turbo',...((PACKS[s.pack]||PACKS.none).cards)],skip:0,wrap:s.wrap||'none',char:s.char||'normal',car:s.car||'kei',fuel:CARS[s.car||'kei'].tank,jobs:[],pax:[],house:0,married:false})),
     owner:{},pm:{},closed:{},fx:{},cpuLv:opts.cpuLv||0,ghostLv:opts.ghostLv||0,ghostSkin:PROF.ghost||'default',ghost:{holder:-1,level:1,months:0},dest:null,destDist:0,log:[],started:false};
 }
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(G))}catch(e){}}
@@ -1847,6 +1853,7 @@ async function roadService(i){
 // 給油（都市のスタンド or SA）
 async function refuel(i,node){
   const p=G.players[i], n=NODES[node], tank=CARS[p.car].tank;
+  if(CARS[p.car].ev){p.fuel=tank;return}
   const liters=tank-p.fuel; if(liters<=0) return;
   p.fuel=tank; sfx('gas');
   const owner=n.type==='city'?G.owner[n.gas]:undefined;
@@ -1924,7 +1931,7 @@ async function animateMove(i,path){
   tokEls[i].classList.add('moving');
   let passed=false;
   for(const n of path){
-    if(!onSea(n)){if(p.fuel<=0) await roadService(i); p.fuel--;}
+    if(!onSea(n)&&!CARS[p.car].ev){if(p.fuel<=0) await roadService(i); p.fuel--;}
     p.pos=n; renderTokens(); focusNode(n); sfx('step');
     await sleep(170);
     if(NODES[n].type==='city'&&p.jobs.some(j=>j.to===n)) await checkDelivery(i,n);
@@ -1956,8 +1963,8 @@ async function landOn(i,node){
         p.cards.splice(p.cards.indexOf('jaf'),1); renderHUD();
         log(`🛠️ ${p.name}：ロードサービスで赤マスの支払いゼロ`); await fxBanner('blue','🛠️','セーフ！','ロードサービスが助けてくれた！ 支払いゼロ');break;
       }
-      const winter=[12,1,2].includes(G.month)&&n.y<1300&&p.car!=='suv';
-      const m=round100(rand(2,10)*100*yf()*(winter?1.8:1)*(p.car==='camper'?.5:1)*(!p.human&&G.cpuLv===2?.7:1));
+      const winter=[12,1,2].includes(G.month)&&n.y<1300&&p.car!=='suv'&&p.car!=='cheat';
+      const m=round100(rand(2,10)*100*yf()*(winter?1.8:1)*(p.car==='camper'||p.car==='cheat'?.5:1)*(!p.human&&G.cpuLv===2?.7:1));
       const why=winter?'大雪でチェーン代がかさんだ…':pick(['スピード違反で罰金','タイヤがパンク','駐車違反の切符','車検の時期だった','高速料金が思ったより高い','カーナビが壊れた']);
       log(`🔴 ${p.name}：${why} -${fmt(m)}`); fxShake(); fxFlash('rgba(235,87,87,.35)'); fxFloat(node,'-'+fmt(m),'#eb5757');
       await fxBanner('red','💸','-'+fmt(m),why);
@@ -2091,7 +2098,7 @@ function cityShop(i,node){
     const draw=()=>{
       const mono=monopolyOwner(node), cap=CARS[p.car].cargo;
       let h=`<div class="tabs"><button data-t="shop" class="${tab==='shop'?'on':''}">🏪 お店</button><button data-t="job" class="${tab==='job'?'on':''}">📦 配達の依頼</button>${dealer?`<button data-t="car" class="${tab==='car'?'on':''}">🚙 車を買う</button>`:''}</div>
-        <p style="margin:0 0 6px">所持金 <b>${fmt(p.money)}</b>　⛽${p.fuel}/${CARS[p.car].tank}L　📦${p.jobs.length}/${cap}</p>`;
+        <p style="margin:0 0 6px">所持金 <b>${fmt(p.money)}</b>　${CARS[p.car].ev?'⚡EV':`⛽${p.fuel}/${CARS[p.car].tank}L`}　📦${p.jobs.length}/${cap}</p>`;
       if(tab==='shop'){
         h+=`${mono>=0?`<p style="margin:0;color:${G.players[mono].color}">★${esc(G.players[mono].name)}が独占中</p>`:''}${n.shops.map(s=>shopRow(s,i,pend)).join('')}
         <p style="font-size:12px;color:#888;margin-bottom:0">全部のお店を買うと独占！収益が2倍になるよ</p>`;
@@ -2105,7 +2112,7 @@ function cityShop(i,node){
       }else{
         const trade=Math.round(CARS[p.car].price/2);
         h+=`${G.fx.sale===mi()?'<p style="margin:0 0 4px;color:#e8453c;font-weight:700">🎉 新車フェア開催中！ 全車3割引き</p>':''}<p style="font-size:13px;color:#666;margin:0 0 4px">今の車（${CARS[p.car].name}）は ${fmt(trade)} で下取り。買うと満タンでお渡し！</p>`+
-        Object.keys(CARS).filter(k=>k!=='kei').map(k=>{const c=CARS[k], net=round100(c.price*yf())-trade, own=p.car===k, small=p.jobs.length>c.cargo||(p.pax||[]).length>c.seats-1;
+        Object.keys(CARS).filter(k=>k!=='kei'&&!CARS[k].secret).map(k=>{const c=CARS[k], net=round100(c.price*yf())-trade, own=p.car===k, small=p.jobs.length>c.cargo||(p.pax||[]).length>c.seats-1;
           if(pendCar===k) return `<div class="job pend"><div class="n"><b>${c.name}に ${fmt(net)} で乗りかえる？</b><small>所持金 ${fmt(p.money)} → ${fmt(p.money-net)}（今の車は下取り）</small></div>
           <span class="cf"><button data-cno="1">やめる</button><button class="primary" data-cok="${k}">買う</button></span></div>`;
           return `<div class="job"><div class="n"><b>${c.name}</b><small>サイコロ${c.dice}個・タンク${c.tank}L・荷物${c.cargo}・定員${c.seats}人<br>${c.desc}</small></div>
@@ -2150,7 +2157,7 @@ async function cpuCity(i,node){
   // 車
   if(DEALERS.includes(n.name)){
     const trade=Math.round(CARS[p.car].price/2);
-    const opts=Object.keys(CARS).filter(k=>CARS[k].price>CARS[p.car].price && p.money-(carPrice(k)-trade)>=3000*yf() && p.jobs.length<=CARS[k].cargo&&(p.pax||[]).length<=CARS[k].seats-1);
+    const opts=Object.keys(CARS).filter(k=>!CARS[k].secret&&p.car!=='cheat'&&CARS[k].price>CARS[p.car].price && p.money-(carPrice(k)-trade)>=3000*yf() && p.jobs.length<=CARS[k].cargo&&(p.pax||[]).length<=CARS[k].seats-1);
     if(opts.length && Math.random()<.7){const k=opts.sort((a,b)=>CARS[b].price-CARS[a].price)[0]; if(buyCar(i,k)) msgs.push(`🚙 ${CARS[k].name}に乗りかえ`)}
   }
   // お店
@@ -2421,7 +2428,8 @@ async function ghostAct(i){
     await say(`👻👻 ブスブスが <b>キングブスブス</b> に進化した！ いたずらがパワーアップ！`,{force:true,title:'👻 進化'});
   }
   const L=g.level;
-  const act=wpick({nap:[22,10,3][G.ghostLv||0],money:p.money>0?24:0,discard:p.cards.length?14:0,flat:12,sell:propsOf(i).length?10:0,lost:10,gas:(p.fuel>10&&!(g.lastGas!=null&&mi()-g.lastGas<3))?10:0,cargo:p.jobs.length?10:0});
+  if(p.car==='cheat'){await say(`👻 ブスブスがいたずらしようとしたけど… 👑オーナー特別車のバリアではじき返された！`,{title:'👻 ブスブス'});return}
+  const act=wpick({nap:[22,10,3][G.ghostLv||0],money:p.money>0?24:0,discard:p.cards.length?14:0,flat:12,sell:propsOf(i).length?10:0,lost:10,gas:(!CARS[p.car].ev&&p.fuel>10&&!(g.lastGas!=null&&mi()-g.lastGas<3))?10:0,cargo:p.jobs.length?10:0});
   focusNode(p.pos);
   switch(act){
     case 'nap': await say(`👻 ブスブスは後部座席で昼寝している… Zzz`,{title:'👻 ブスブス'});break;
@@ -2606,7 +2614,7 @@ async function showCars(i){
   await modal({title:'🚙 車のカタログ',html:`
     <p style="margin:0 0 6px;font-size:14px">地図の <b>🚙マーク</b> がついた都市（カーディーラー）に止まると、車を買いかえられるよ。今の車は ${fmt(trade)} で下取り。</p>
     <p style="margin:0 0 10px;font-size:13px;color:#555">近いディーラー：${ds.slice(0,3).map(c=>`<b>${NODES[c].name}</b>（あと${D[c]}マス）`).join('、')}</p>
-    ${Object.keys(CARS).map(k=>{const c=CARS[k];return `<div class="job"><svg viewBox="-22 -24 44 34" style="width:54px;height:42px;flex:none;overflow:visible">${carSVG(p.color,k,p.wrap)}</svg>
+    ${Object.keys(CARS).filter(k=>!CARS[k].secret||p.car===k).map(k=>{const c=CARS[k];return `<div class="job"><svg viewBox="-22 -24 44 34" style="width:54px;height:42px;flex:none;overflow:visible">${carSVG(p.color,k,p.wrap)}</svg>
       <div class="n"><b>${c.name}${p.car===k?'（乗ってる）':''}</b><small>サイコロ${c.dice}個・タンク${c.tank}L・荷物${c.cargo}個・定員${c.seats}人${c.price?'・'+fmt(carPrice(k)):''}<br>${c.desc}</small></div></div>`}).join('')}
     ${G.fx.sale===mi()?'<p style="color:#e8453c;font-weight:700">🎉 今月は新車フェアで3割引き！</p>':''}`});
 }
@@ -2684,11 +2692,21 @@ const IS_WEBAPP_HOST=/^https?:$/.test(location.protocol)&&!/claude|localhost-art
   box.innerHTML=[0,1,2,3].map(k=>`<div class="prow"><span class="chip" style="background:${COLORS[k]}"></span>
     <input id="pn${k}" value="${PNAMES[k]}" maxlength="10">
     <select id="pt${k}"><option value="human" ${k===0?'selected':''}>人間</option><option value="cpu" ${k>0?'selected':''}>CPU</option>${k>0?'<option value="none">なし</option>':''}</select></div><div class="psub" id="ps${k}"></div>`).join('');
+  $('#secretBtn').onclick=async()=>{
+    if(CHEAT_OK){await modal({title:'🔓 解除ずみ',html:'<p>人間プレイヤーの「車：」で👑オーナー特別車を選べるよ。</p>'});return}
+    const ok=await modal({title:'🔒 シークレット',html:'<p>パスワードを入れてね</p><input id="pwIn" type="password" inputmode="numeric" autocomplete="off" style="width:100%;font-size:22px;padding:10px;border:2px solid #ddd;border-radius:10px;letter-spacing:.3em">',
+      buttons:[{label:'やめる',value:false},{label:'OK',value:true,cls:'primary'}],render:(b,close)=>{setTimeout(()=>{const x=b.querySelector('#pwIn');if(x){x.focus();x.onkeydown=e=>{if(e.key==='Enter')close(true)}}},60)}});
+    const v=window.__pw||''; window.__pw='';
+    if(ok&&v==='4645'){CHEAT_OK=true;subs();try{audioInit();sfx('fanfare')}catch(e){}await modal({title:'🔓 解除！',html:'<p>👑 <b>オーナー特別車</b>が選べるようになった！<br>人間プレイヤーの「車：」から選んでね。</p>'})}
+    else if(ok) await modal({title:'🔒',html:'<p>パスワードがちがうよ</p>'});
+  };
+  document.addEventListener('input',e=>{if(e.target&&e.target.id==='pwIn')window.__pw=e.target.value});
   const subs=(only)=>{for(let k=0;k<4;k++){if(only!=null&&k!==only)continue;const t=$('#pt'+k).value, el2=$('#ps'+k);
     const prev={};el2.querySelectorAll('select').forEach(x=>prev[x.id]=x.value);
     const opt=(cat,obj,id,lab)=>`<select id="${id}${k}" title="${lab}">${Object.keys(obj).filter(x=>owns(cat,x)).map(x=>`<option value="${x}">${lab}：${obj[x].name}</option>`).join('')}</select>`;
     const homeSel=`<select id="ph${k}" title="地元"><option value="">地元：おまかせ</option>${Object.entries(REGIONS).map(([r,cs])=>`<optgroup label="${r}">${cs.filter(c=>c!=='東京').map(c=>`<option value="${c}">地元：${c}</option>`).join('')}</optgroup>`).join('')}</select>`;
-    el2.innerHTML=t==='human'?homeSel+opt('wrap',WRAPS,'pw','ラッピング')+opt('pack',PACKS,'pp','持ち込み'):t==='cpu'?opt('cpu',CPUCHARS,'pc','キャラ')+homeSel+opt('wrap',WRAPS,'pw','ラッピング'):'';
+    const carSel=CHEAT_OK?`<select id="pv${k}" title="スタート車両"><option value="kei">車：軽自動車</option><option value="cheat">車：👑オーナー特別車</option></select>`:'';
+    el2.innerHTML=t==='human'?carSel+homeSel+opt('wrap',WRAPS,'pw','ラッピング')+opt('pack',PACKS,'pp','持ち込み'):t==='cpu'?opt('cpu',CPUCHARS,'pc','キャラ')+homeSel+opt('wrap',WRAPS,'pw','ラッピング'):'';
     el2.querySelectorAll('select').forEach(x=>{if(prev[x.id]&&[...x.options].some(o=>o.value===prev[x.id]))x.value=prev[x.id]})}};
   for(let k=0;k<4;k++) $('#pt'+k).onchange=()=>subs(k);
   subs();
@@ -2703,7 +2721,7 @@ const IS_WEBAPP_HOST=/^https?:$/.test(location.protocol)&&!/claude|localhost-art
     audioInit();sfx('engine');bgmStart();
     const setup=[];
     for(let k=0;k<4;k++){const t=$('#pt'+k).value;if(t==='none')continue;const v=id=>{const e=$('#'+id+k);return e?e.value:undefined};
-      setup.push({name:$('#pn'+k).value.trim()||PNAMES[k],color:COLORS[k],human:t==='human',home:v('ph')||undefined,wrap:v('pw'),pack:t==='human'?v('pp'):undefined,char:t==='cpu'?v('pc'):undefined})}
+      setup.push({name:$('#pn'+k).value.trim()||PNAMES[k],color:COLORS[k],human:t==='human',car:t==='human'&&v('pv')?v('pv'):undefined,home:v('ph')||undefined,wrap:v('pw'),pack:t==='human'?v('pp'):undefined,char:t==='cpu'?v('pc'):undefined})}
     newGame(setup,+$('#years').value,+$('#speed').value,{cpuLv:+$('#cpuLv').value,ghostLv:+$('#ghostLv').value});
     save(); startGame();
   };
