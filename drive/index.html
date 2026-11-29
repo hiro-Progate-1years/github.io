@@ -150,6 +150,10 @@ button.primary:active{transform:translateY(2px);box-shadow:0 1px 0 #c57f00}
 .fx-gold{background:linear-gradient(90deg,#c98a00,#ffd23f 50%,#c98a00);color:#4a3200}.fx-gold .tt{text-shadow:0 2px 0 rgba(255,255,255,.5)}
 .fx-life{background:linear-gradient(90deg,#c43d84,#ff8cc0 50%,#c43d84)}
 .fx-purple{background:linear-gradient(90deg,#4b2a7a,#8e5ad6 50%,#4b2a7a)}
+@keyframes fxBanIn{0%{transform:translateX(110%) skewX(-14deg)}75%{transform:translateX(-3%) skewX(0)}100%{transform:none}}
+@keyframes fxBanOut{0%{transform:none}100%{transform:translateX(-110%) skewX(-14deg)}}
+.fx-tapcatch{position:absolute;inset:0}
+.tapnext{position:absolute;left:50%;bottom:12%;transform:translateX(-50%);background:rgba(20,28,38,.85);color:#fff;font-weight:900;padding:8px 18px;border-radius:20px;animation:ar-blink 1s infinite;opacity:1}
 @keyframes fxBan{0%{transform:translateX(110%) skewX(-14deg)}14%{transform:translateX(-3%) skewX(0)}20%{transform:none}84%{transform:none}100%{transform:translateX(-110%) skewX(-14deg)}}
 @keyframes fxBounce{0%{transform:scale(0) rotate(-30deg)}60%{transform:scale(1.3) rotate(10deg)}100%{transform:none}}
 .fx-coin{position:absolute;width:24px;height:24px;margin:-12px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6a8,#f2c230 55%,#c98a00);border:2px solid #a26b00;box-shadow:inset 0 0 0 3px rgba(255,255,255,.35);animation:fxCoin 1.4s ease-in both}
@@ -212,6 +216,38 @@ button.primary:active{transform:translateY(2px);box-shadow:0 1px 0 #c57f00}
 .pachi .reels b{width:58px;height:72px;background:#fff;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:48px;font-weight:900;color:#e8453c}
 .pachi .reels b.stop{animation:ar-pop .3s both}
 .pachi .reach{position:absolute;left:0;right:0;bottom:24px;text-align:center;color:#ffd23f;font-weight:900;font-size:30px;text-shadow:0 0 10px #ff2d8a}
+.fx-cutin{position:absolute;left:0;right:0;top:30%;height:170px;animation:ciA 1.5s both}
+.ci-band{position:absolute;inset:0;background:linear-gradient(90deg,var(--pc),#fff8 50%,var(--pc));background-color:var(--pc);transform:skewY(-5deg);border-top:6px solid #fff;border-bottom:6px solid #fff;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.ci-band{background:var(--pc)}
+.ci-lines{position:absolute;inset:0;background:repeating-linear-gradient(95deg,rgba(255,255,255,.28) 0 3px,transparent 3px 26px);animation:ciL .4s linear infinite}
+@keyframes ciL{to{background-position:-52px 0}}
+.ci-car{position:absolute;left:4%;top:16px;width:min(38vw,190px);height:150px;overflow:visible;animation:ciCar 1.5s cubic-bezier(.2,1.1,.4,1) both;filter:drop-shadow(0 6px 0 rgba(0,0,0,.2))}
+.ci-txt{position:absolute;right:5%;top:50%;transform:translateY(-50%) skewY(-5deg);text-align:right;color:#fff;font-weight:900;-webkit-text-stroke:5px #263445;paint-order:stroke fill}
+.ci-m{font-size:clamp(14px,4vw,20px)}.ci-n{font-size:clamp(24px,7.5vw,44px);line-height:1.1}.ci-s{font-size:clamp(12px,3.6vw,17px);-webkit-text-stroke:4px #263445}
+@keyframes ciA{0%{transform:scaleY(0);opacity:0}10%{transform:scaleY(1.1);opacity:1}16%{transform:scaleY(1)}86%{transform:scaleY(1);opacity:1}100%{transform:scaleY(0);opacity:0}}
+@keyframes ciCar{0%{transform:translateX(-70vw)}35%{transform:translateX(4%)}45%{transform:none}85%{transform:none}100%{transform:translateX(130vw)}}
+.fx-cardcut{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(10,15,30,.6);overflow:hidden;animation:fxFade 1.3s both}
+.cc-burst{position:absolute;left:50%;top:45%;width:240vmax;height:240vmax;margin:-120vmax 0 0 -120vmax;background:repeating-conic-gradient(rgba(255,255,255,.2) 0 2deg,transparent 2deg 9deg);animation:spinring 8s linear infinite}
+.cc-card{position:relative;background:linear-gradient(#fffdf3,#ffe9a8);border:6px solid #fff;border-radius:20px;padding:14px 28px;box-shadow:0 14px 40px rgba(0,0,0,.45);text-align:center;max-width:86vw;animation:ccZoom .55s cubic-bezier(.2,1.6,.4,1) both}
+.cc-ic{font-size:64px;line-height:1.1}.cc-nm{font-size:clamp(24px,7vw,34px);font-weight:900;color:#263445}.cc-ds{font-size:13px;color:#5b6875;margin-top:2px}
+.cc-who{position:relative;margin-top:14px;color:#fff;font-weight:900;font-size:clamp(18px,5vw,24px);-webkit-text-stroke:5px #263445;paint-order:stroke fill;animation:ar-pop .4s .25s both}
+@keyframes ccZoom{0%{transform:scale(3.2) rotate(-12deg);opacity:0}100%{transform:none}}
+.fx-titlecut{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;animation:fxFade 1.8s both}
+.fx-tc-year{background:radial-gradient(circle,rgba(255,240,245,.92),rgba(255,180,210,.88))}
+.fx-tc-kessan{background:radial-gradient(circle,rgba(255,246,200,.95),rgba(242,165,22,.9))}
+.tc-big{font-size:clamp(64px,20vw,130px);font-weight:900;color:#fff;-webkit-text-stroke:7px #c2410c;paint-order:stroke fill;animation:ar-drop .8s cubic-bezier(.2,1.5,.4,1) both;letter-spacing:.04em}
+.fx-tc-year .tc-big{-webkit-text-stroke-color:#c43d84}
+.tc-sub{font-size:clamp(16px,5vw,24px);font-weight:900;color:#263445;margin-top:8px;animation:ar-pop .4s .5s both}
+#season{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+#season span{position:absolute;top:-40px;animation:sFall linear infinite;opacity:.9;text-shadow:0 1px 2px rgba(0,0,0,.15)}
+#season.rain span{width:2px;height:22px;background:rgba(255,255,255,.7);border-radius:2px;animation-name:sRain}
+#season.snow span{color:#fff;text-shadow:0 0 4px rgba(120,150,200,.8)}
+#season.fire span{animation-name:sGlow;top:auto}
+@keyframes sFall{0%{transform:translate(0,0) rotate(0)}100%{transform:translate(var(--dx),110vh) rotate(540deg)}}
+@keyframes sRain{0%{transform:translate(0,0) rotate(12deg)}100%{transform:translate(-60px,110vh) rotate(12deg)}}
+@keyframes sGlow{0%,100%{opacity:0;transform:translateY(0)}50%{opacity:1;transform:translateY(-30px)}}
+.cloud{animation:cloudDrift 60s ease-in-out infinite alternate}
+@keyframes cloudDrift{from{transform:translateX(-120px)}to{transform:translateX(160px)}}
 #modal{position:fixed;inset:0;background:rgba(10,15,25,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
 #modal .box{background:#fff;border-radius:18px;max-width:560px;width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.35);animation:pop .18s ease-out}
 @keyframes pop{from{transform:scale(.9);opacity:0}}
@@ -266,6 +302,8 @@ button.primary:active{transform:translateY(2px);box-shadow:0 1px 0 #c57f00}
       <select id="cpuLv"><option value="0">ふつう</option><option value="1">つよい</option><option value="2">鬼</option></select></div>
     <div class="opt"><label>ブスブス</label>
       <select id="ghostLv"><option value="0">ふつう</option><option value="1">凶暴</option><option value="2">地獄</option></select></div>
+    <div class="opt"><label>メッセージ</label>
+      <select id="msgSpeed"><option value="slow">ゆっくり</option><option value="normal" selected>ふつう</option><option value="fast">はやい</option><option value="tap">タップで進む</option></select></div>
     <div class="opt"><label>CPUのスピード</label>
       <select id="speed"><option value="1">ふつう</option><option value="0.5" selected>はやい</option><option value="0.25">爆速</option></select></div>
     <button class="primary go" id="startBtn">エンジン始動！</button>
@@ -280,7 +318,7 @@ button.primary:active{transform:translateY(2px);box-shadow:0 1px 0 #c57f00}
       📦 都市で<b>配達の依頼</b>を受けて、名産品を届け先まで運ぶと報酬！<br>
       🚙 地図の<b>🚙マークの都市</b>（カーディーラー）で車を買いかえ！ ワゴン・トラックは荷物をたくさん積める、SUVは雪に強い、スポーツカーはサイコロ+1個！<br>
       🏁 目的地には<b>ぴったりの目</b>で止まらないと到着にならないよ（通りすぎはダメ）<br>
-      💗 <b>人生マス</b>で社長ルーレット！ 社長の結婚・跡継ぎ誕生・TV取材・株・豪邸…家族は車に乗って決算でボーナス！<br>
+      💗 <b>人生マス</b>で社長ルーレット！ 結婚・子ども・進学・独立・孫・離婚の危機まで、ライフステージで中身が変わる！ 家族は決算でボーナス！<br>
       🎰 <b>パチンコ店</b>・🐎 <b>競馬場</b>・🚤 <b>競艇場</b>のマスでは一発勝負！ 賭けるかどうかは自由<br>
       🔵 青マス＝お金がもらえる　🔴 赤マス＝お金がへる　🟡 黄マス＝カードがもらえる　🟣 SA＝カードが買える<br>
       📰 毎月いろいろな<b>ニュース</b>が！ 渋滞・台風・大雪・原油高・ご当地フェス・豊作・新車フェア…<br>
@@ -301,6 +339,7 @@ button.primary:active{transform:translateY(2px);box-shadow:0 1px 0 #c57f00}
   <div id="main">
     <div id="mapWrap">
       <svg id="map" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div id="season"></div>
       <div id="toast"></div>
       <div id="dice" hidden></div>
       <div id="mapCtrls">
@@ -736,7 +775,11 @@ function fmt(m){m=Math.round(m);const neg=m<0;m=Math.abs(m);let s;
   return (neg?'-':'')+s}
 let G=null;
 const isHumanTurn=()=>G&&G.players[G.turn]&&G.players[G.turn].human;
-const sp=()=> (G && !isHumanTurn()) ? G.speed : (G?Math.max(G.speed,0.5):1);
+const sp=()=> (G && !isHumanTurn()) ? G.speed : 1;
+const MSG_MUL={slow:1.8,normal:1.25,fast:.75,tap:1.25};
+const msgMul=()=>MSG_MUL[(typeof PROF!=='undefined'&&PROF.msg)||'normal']||1.25;
+const tapMode=()=>typeof PROF!=='undefined'&&PROF.msg==='tap'&&G&&isHumanTurn();
+function waitTap(){return new Promise(r=>{const d=fxEl('<div class="tapnext">▶ タップで次へ</div>','fx-tapcatch');d.style.pointerEvents='auto';d.addEventListener('pointerdown',e=>{e.stopPropagation();d.remove();r()})})}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms*sp()));
 const yf=()=>1+(G.year-1)*0.25;
 const round100=v=>Math.max(100,Math.round(v/100)*100);
@@ -746,18 +789,26 @@ const round100=v=>Math.max(100,Math.round(v/100)*100);
    ========================================================= */
 const svg=$('#map'); const NS='http://www.w3.org/2000/svg';
 function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
-let layerTok, layerHL, layerOwn, layerDest;
+let layerTok, layerHL, layerOwn, layerDest, snowLayer, snowRect, seasonMonth=null;
 function edgePath(e){return 'M'+e.pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' L')}
 function buildMap(){
   svg.innerHTML='';
   const defs=el('defs',{},svg);
   const pat=el('pattern',{id:'waves',width:60,height:30,patternUnits:'userSpaceOnUse'},defs);
   el('path',{d:'M0 15 Q15 5 30 15 T60 15',fill:'none',stroke:'rgba(255,255,255,.25)','stroke-width':2},pat);
-  el('rect',{x:-2000,y:-2000,width:6000,height:6000,fill:'url(#waves)'},svg);
+  el('rect',{x:-3000,y:-3000,width:11000,height:12000,fill:'url(#waves)'},svg);
   // 陸地（実際の海岸線）
   const landD=LAND.map(r=>'M'+r.map(p=>p.join(',')).join(' L')+'Z').join('');
   el('path',{d:landD,fill:'#efe6c4',stroke:'#efe6c4','stroke-width':14,'stroke-linejoin':'round'},svg);
   el('path',{d:landD,fill:'#cfe8a6',stroke:'#a9cf86','stroke-width':2.5,'stroke-linejoin':'round'},svg);
+  // 冬の雪化粧（北のほうだけ）
+  const cp=el('clipPath',{id:'northClip'},defs); snowRect=el('rect',{x:-500,y:-500,width:6000,height:10},cp);
+  snowLayer=el('path',{d:landD,fill:'#ffffff',opacity:.6,'clip-path':'url(#northClip)',style:'display:none'},svg);
+  // 雲
+  const cg=el('g',{opacity:.85},svg);
+  [[133.6,37.6],[142.8,36.2],[138.5,40.8],[131.2,35.6],[136.5,31.6],[145.0,41.0],[128.6,30.6]].forEach(([lo,la],k)=>{const [x,y]=projRaw(lo,la);
+    const g=el('g',{class:'cloud',style:`animation-delay:${-k*9}s;animation-duration:${50+k*7}s`},cg);
+    [[0,0,34],[30,-8,28],[58,2,30],[24,12,26]].forEach(([dx,dy,r])=>el('circle',{cx:x+dx,cy:y+dy,r,fill:'#fff'},g))});
   // 南西諸島の差し込み枠
   const [fx1,fy1]=projRaw(133.4,32.75), [fx2,fy2]=projRaw(137.3,29.3);
   el('rect',{x:fx1,y:fy1,width:fx2-fx1,height:fy2-fy1,rx:14,fill:'none',stroke:'#fff','stroke-width':3,'stroke-dasharray':'10 8',opacity:.8},svg);
@@ -1080,9 +1131,10 @@ let toastTimer;
 async function toast(msg,ms=1300){
   const t=$('#toast'); t.innerHTML=msg; t.classList.add('show');
   clearTimeout(toastTimer);
-  await sleep(ms);
+  if(tapMode()) await waitTap();
+  else await new Promise(r=>setTimeout(r,ms*(G&&!isHumanTurn()?G.speed:msgMul())));
   t.classList.remove('show');
-  await sleep(150);
+  await new Promise(r=>setTimeout(r,120));
 }
 function totalAssets(i){const p=G.players[i];let s=p.money+Math.round(CARS[p.car].price/2)+(p.house||0);for(const sid in G.owner)if(G.owner[sid]===i)s+=SHOPS[sid].price;return s}
 function propsOf(i){return Object.keys(G.owner).filter(s=>G.owner[s]===i).map(Number)}
@@ -1106,7 +1158,21 @@ function renderHUD(){
       <div class="meta meta2">🃏${q.cards.length}枚　🏪${propsOf(i).length}軒　🏁あと${D?D[q.pos]:'-'}${q.skip?'　💤休み':''}${q.slow?'　🐢'+q.slow:''}${q.freeGas!=null&&q.freeGas>=mi()?'　🎫':''}</div>
     </div>`).join('');
 }
-function renderAll(){renderHUD();renderTokens();renderOwners();renderDest()}
+function renderSeason(){
+  if(!G||seasonMonth===G.month) return; seasonMonth=G.month; const m=G.month;
+  if(snowLayer){const lat=m===12?39.2:(m===1||m===2)?36.6:m===3?41.5:null;
+    if(lat==null) snowLayer.style.display='none'; else {snowLayer.style.display='';snowRect.setAttribute('height',projRaw(140,lat)[1]+500)}}
+  const box=$('#season'); if(!box) return;
+  const kind=m===4?['🌸','spring']:m===6?['','rain']:(m===7||m===8)?['✨','fire']:(m===10||m===11)?['🍁','autumn']:(m===12||m===1||m===2)?['❄','snow']:null;
+  box.className=kind?kind[1]:''; box.innerHTML='';
+  if(!kind) return;
+  const n=kind[1]==='rain'?40:kind[1]==='fire'?14:18;
+  box.innerHTML=[...Array(n)].map(()=>{const left=Math.random()*100, dur=kind[1]==='rain'?(.8+Math.random()*.5):(7+Math.random()*7), del=-Math.random()*dur;
+    const ch=kind[1]==='autumn'?pick(['🍁','🍂']):kind[0];
+    const pos=kind[1]==='fire'?`top:${20+Math.random()*70}%;`:'';
+    return `<span style="left:${left}%;${pos}font-size:${12+Math.random()*10}px;animation-duration:${dur}s;animation-delay:${del}s;--dx:${Math.random()*120-60}px">${ch}</span>`}).join('');
+}
+function renderAll(){renderHUD();renderTokens();renderOwners();renderDest();renderSeason()}
 
 /* モーダル */
 function modal({title,html='',buttons=[{label:'OK',value:true,cls:'primary'}],render}){
@@ -1250,7 +1316,7 @@ async function startGame(){
   if(!G.started&&G.cpuLv===2) G.players.forEach(p=>{if(!p.human)p.cards.push('nitro','just')});
   $('#title').hidden=true; $('#game').hidden=false;
   G.pm=G.pm||{};G.su=G.su||{};G.closed=G.closed||{};G.fx=G.fx||{};applyPrices();
-  buildMap(); buildTokens();
+  buildMap(); seasonMonth=null; buildTokens();
   setZoom(PLAY_Z());
   focusNode(G.players[G.turn].pos); cam.x=camT.x; cam.y=camT.y;
   renderAll(); renderLog(); applyCam();
@@ -1280,7 +1346,7 @@ async function endOfMonth(){
     await settlement();
     if(G.year>=G.years){await gameOver();return true}
     G.year++; G.month=4;
-    await toast(`🌸 ${G.year}年目のスタート！`,1500);
+    await titleCutin(`${G.year}年目`,'🌸 新しい1年のはじまり！ 🌸','year');
   }else{
     G.month = G.month===12?1:G.month+1;
   }
@@ -1317,7 +1383,7 @@ async function chooseDestination(from,first){
 /* =========================================================
    演出（エフェクト）
    ========================================================= */
-const fxDur=ms=>Math.round(ms*(isHumanTurn()?1:Math.max(G?G.speed:1,.45)));
+const fxDur=ms=>Math.round(ms*(isHumanTurn()?msgMul():Math.max(G?G.speed:1,.45)));
 function fxEl(html,cls){const d=document.createElement('div');d.className=cls;d.innerHTML=html;$('#fxLayer').appendChild(d);return d}
 const fxDone=(d,ms)=>new Promise(r=>setTimeout(()=>{d.remove();r()},ms));
 function nodeScreen(node){const n=NODES[node];const pt=svg.createSVGPoint();pt.x=n.x;pt.y=n.y-16;const q=pt.matrixTransform(svg.getScreenCTM());return [q.x,q.y]}
@@ -1330,7 +1396,9 @@ function fxCoins(n=16,from){
 }
 function fxShake(){const w=$('#game');w.classList.remove('fx-shake');void w.offsetWidth;w.classList.add('fx-shake')}
 function fxFlash(color){const d=fxEl('','fx-flash');d.style.background=color;setTimeout(()=>d.remove(),650)}
-async function fxBanner(kind,icon,title,sub,ms=1700){const t=fxDur(ms);const d=fxEl(`<span class="ic">${icon}</span><div><div class="tt">${title}</div>${sub?`<div class="sub">${sub}</div>`:''}</div>`,'fx-banner fx-'+kind);d.style.animationDuration=t+'ms';await fxDone(d,t)}
+async function fxBanner(kind,icon,title,sub,ms=1700){const t=fxDur(ms);const d=fxEl(`<span class="ic">${icon}</span><div><div class="tt">${title}</div>${sub?`<div class="sub">${sub}</div>`:''}</div>`,'fx-banner fx-'+kind);
+  if(tapMode()){d.style.animation='fxBanIn .35s ease both';await waitTap();d.style.animation='fxBanOut .35s ease both';await fxDone(d,350);return}
+  d.style.animationDuration=t+'ms';await fxDone(d,t)}
 async function fxCard(c){const t=fxDur(1900);const d=fxEl(`<div class="in" style="animation-duration:${t}ms"><div class="b">?</div><div class="f"><div style="font-size:56px">${CARDS[c].ic}</div><b>${CARDS[c].name}</b><small>${CARDS[c].desc}</small></div></div>`,'fx-card');sfx('card');setTimeout(()=>{d.classList.add('open');sfx('jingle')},t*.4);await fxDone(d,t)}
 async function fxGhost(text,ms=1900){const t=fxDur(ms);sfx('ghost');const d=fxEl(`<div class="g">${ghostIc()}</div><div class="t">${text}</div>`,'fx-ghost');d.style.animationDuration=t+'ms';d.querySelector('.g').style.animationDuration=t+'ms';fxShake();await fxDone(d,t)}
 async function fxStamp(text,color='#e8453c',ms=1500){const t=fxDur(ms);const d=fxEl(text,'fx-stamp');d.style.color=color;d.style.borderColor=color;d.style.animationDuration=t+'ms';setTimeout(()=>{fxShake();sfx('dice')},t*.18);await fxDone(d,t)}
@@ -1344,8 +1412,8 @@ function roulette(segs,target,{title,human}){
     let paths='';
     segs.forEach((g,k)=>{const a0=k/n*2*Math.PI-Math.PI/2, a1=(k+1)/n*2*Math.PI-Math.PI/2, am=(a0+a1)/2;
       paths+=`<path d="M0 0 L${(Math.cos(a0)*R0).toFixed(1)} ${(Math.sin(a0)*R0).toFixed(1)} A${R0} ${R0} 0 0 1 ${(Math.cos(a1)*R0).toFixed(1)} ${(Math.sin(a1)*R0).toFixed(1)} Z" fill="${g.color}" stroke="#fff" stroke-width="3"/>
-      ${(()=>{const deg=am*180/Math.PI, flip=Math.cos(am)<0, rr=g.icon?R0*.42:R0*.55;
-        const lab=`<text transform="rotate(${(flip?deg+180:deg).toFixed(1)}) translate(${flip?-rr:rr},0)" text-anchor="middle" dominant-baseline="middle" font-size="${g.label.length>5?11:g.label.length>3?13:15}" font-weight="900" fill="#263445">${esc(g.label)}</text>`;
+      ${(()=>{const deg=am*180/Math.PI, flip=Math.cos(am)<0, rr=g.icon?R0*(n>8?.5:.42):R0*.55;
+        const lab=`<text transform="rotate(${(flip?deg+180:deg).toFixed(1)}) translate(${flip?-rr:rr},0)" text-anchor="middle" dominant-baseline="middle" font-size="${(n>8?-1.5:0)+(g.label.length>5?11:g.label.length>3?13:15)}" font-weight="900" fill="#263445">${esc(g.label)}</text>`;
         return lab+(g.icon?`<text x="${(Math.cos(am)*R0*.8).toFixed(1)}" y="${(Math.sin(am)*R0*.8+8).toFixed(1)}" text-anchor="middle" font-size="22">${g.icon}</text>`:'')})()}`});
     box.innerHTML=`<div class="wt">${title}</div><div class="wwrap"><svg viewBox="-150 -160 300 310"><circle r="${R0+10}" fill="#263445"/>${[...Array(n*2)].map((_,k)=>{const a=k/(n*2)*Math.PI*2;return `<circle cx="${(Math.cos(a)*(R0+5)).toFixed(1)}" cy="${(Math.sin(a)*(R0+5)).toFixed(1)}" r="3" fill="#ffe27a"/>`}).join('')}<g class="wheel">${paths}</g><circle r="20" fill="#fff" stroke="#263445" stroke-width="4"/><text y="6" text-anchor="middle" font-size="16">🚗</text><path d="M-15 -158 L15 -158 L0 -124 Z" fill="#e8453c" stroke="#fff" stroke-width="3"/></svg></div><div class="wb">${human?'<button class="primary big">🎰 ルーレットを回す</button>':''}</div>`;
     const wheel=box.querySelector('.wheel');
@@ -1370,17 +1438,57 @@ const LIFE=[
 async function lifeEvent(i,node){
   const p=G.players[i]; p.pax=p.pax||[];
   await fxBanner('life','🎉','社長ルーレット！',`${esc(p.name)}社長の運命やいかに`,1300);
-  const LW=[p.married?1:2.3,1.2,2,1,1.5,1.2,1,1];let rr=Math.random()*LW.reduce((x,y)=>x+y),tk=0;while(rr>LW[tk]){rr-=LW[tk];tk++}
-  const k=await roulette(LIFE,tk,{title:`🎉 ${esc(p.name)}社長のルーレット`,human:p.human});
-  const ev=LIFE[k].k, full=p.pax.length>=CARS[p.car].seats-1, T={title:'🎉 社長ルーレット'};
+  // ライフステージに合わせてルーレットの中身が変わる
+  const kids=p.pax.filter(x=>x==='kid').length, segs=[], W=[];
+  const add=(seg,w)=>{segs.push(seg);W.push(w)};
+  if(!p.married) add({k:'marry',icon:'💍',label:p.divorced?'社長の再婚':'社長の結婚',color:'#ff9ccc'},2.2);
+  else{add({k:'anniv',icon:'💐',label:'結婚記念日',color:'#ff9ccc'},1.1);add({k:'crisis',icon:'💔',label:'夫婦の危機',color:'#c9b6e4'},0.9)}
+  add(LIFE[1],1.1);
+  add({k:'baby',icon:p.married?'👶':'🐶',label:p.married?'子宝にめぐまれる':'看板犬',color:'#ffe08a'},p.married?2:1);
+  if(kids){add({k:'school',icon:'🎒',label:'子どもの進学',color:'#b5e3a1'},1.2);add({k:'indep',icon:'🎓',label:'子どもの独立',color:'#a7c7f2'},1)}
+  if(p.kidsOut) add({k:'grand',icon:'👴',label:'孫の誕生',color:'#ffd1a8'},1.2);
+  LIFE.slice(3).forEach(x=>add(x,1));
+  // 多すぎると読めないので一般イベントを間引いて最大10個に
+  const generic=['promo','boya','hitch','stock','house','trip'];
+  while(segs.length>10){const cand=segs.map((x,j)=>j).filter(j=>generic.includes(segs[j].k));const j=cand[Math.floor(Math.random()*cand.length)];segs.splice(j,1);W.splice(j,1)}
+  let rr=Math.random()*W.reduce((x,y)=>x+y),tk=0;while(rr>W[tk]){rr-=W[tk];tk++}
+  const k=await roulette(segs,tk,{title:`🎉 ${esc(p.name)}社長のルーレット`,human:p.human});
+  const ev=segs[k].k, full=p.pax.length>=CARS[p.car].seats-1, T={title:'🎉 社長ルーレット'};
   const gifts=per=>{let tot=0;for(const j of rivals(i)){const q=G.players[j];const v=Math.min(per,Math.max(0,q.money));q.money-=v;tot+=v}p.money+=tot;return tot};
   switch(ev){
     case 'marry':{
-      if(p.married){const v=round100(1000*yf());p.money+=v;fxHearts();fxFloat(node,'+'+fmt(v),'#e0559a');renderAll();await say(`💐 結婚記念日！ 社長夫婦で高級ディナー…のはずが、取引先からお祝いが届いた！<br><b>+${fmt(v)}</b>`,T);break}
+      const again=!!p.divorced;
       p.married=true; if(!full) p.pax.push('partner'); renderAll();
-      fxHearts(); await fxStamp('祝 社長結婚！','#e0559a');
+      fxHearts(); await fxStamp(again?'祝 再婚！':'祝 社長結婚！','#e0559a');
       const t=gifts(round100(500*yf())); renderAll();
       await say(`💍 ${esc(p.name)}社長、ついに結婚！ ${full?'車が満員なので奥さま（だんなさま）は新幹線で追いかけてくる…':'パートナーが助手席に乗った！'}<br>ライバル社長たちからご祝儀 <b style="color:#e0559a">${fmt(t)}</b>`,T);break;}
+    case 'anniv':{
+      const v=round100(1000*yf());p.money+=v;fxHearts(['💐','💖','🍾','✨']);fxFloat(node,'+'+fmt(v),'#e0559a');renderAll();
+      await say(`💐 結婚記念日！ 夫婦で高級ディナー…のはずが、取引先からお祝いが届いた！<br><b>+${fmt(v)}</b>`,T);break;}
+    case 'crisis':{
+      sfx('bad'); fxShake();
+      await fxBanner('purple','💔','夫婦の危機！','「最近ずっとドライブばっかりじゃない！」',1800);
+      if(Math.random()<.55){const v=round100(600*yf());log(`💐 ${p.name}：仲直り旅行 -${fmt(v)}`);fxHearts(['💐','💕']);
+        await say(`💐 なんとか仲直り！ 夫婦で温泉旅行に行って機嫌をとった<br>旅行代 <b style="color:#eb5757">-${fmt(v)}</b>`,T);await pay(i,v)}
+      else{const v=round100(Math.max(0,p.money)*.3);const ix=p.pax.indexOf('partner');if(ix>=0)p.pax.splice(ix,1);p.married=false;p.divorced=true;renderAll();
+        log(`💔 ${p.name}：離婚… 財産分与 -${fmt(v)}`);await fxStamp('離婚…','#7b4fa8',1500);
+        await say(`💔 話し合いの末、離婚することに…<br>パートナーが車を降りた。財産分与 <b style="color:#eb5757">-${fmt(v)}</b>${kids?'<br><small>子どもたちは社長の車に残った</small>':''}<br><small>（また人生マスで再婚できるかも）</small>`,T);
+        p.money-=v;renderAll()}
+      break;}
+    case 'school':{
+      const v=round100(kids*rand(4,9)*100*yf());fxHearts(['🎒','📚','🌸']);
+      log(`🎒 ${p.name}：子どもの進学 -${fmt(v)}`);
+      await say(`🎒 子ども${kids>1?'たち':''}が進学！ 入学金と制服代で <b style="color:#eb5757">-${fmt(v)}</b><br><small>立派に育って、いつか独立する日が来るかも</small>`,T);await pay(i,v);break;}
+    case 'indep':{
+      const ix=p.pax.indexOf('kid');if(ix>=0)p.pax.splice(ix,1);p.kidsOut=(p.kidsOut||0)+1;
+      const v=round100(rand(10,25)*100*yf());p.money+=v;renderAll();fxHearts(['🎓','🎉','✨']);await fxStamp('祝 独立！','#2f7fe0');
+      log(`🎓 ${p.name}：子どもが独立 +${fmt(v)}`);
+      await say(`🎓 子どもが立派に独立して車を降りた！<br>はじめての給料でお礼 <b>+${fmt(v)}</b><br><small>独立した子どもも決算の家族ボーナスに数えるよ。そのうち孫が…？</small>`,T);break;}
+    case 'grand':{
+      if(full){await say(`👴 孫が生まれた！ …けど車が満員で会いに行けない。大きい車にしよう`,T);break}
+      p.pax.push('kid');renderAll();fxHearts(['👶','👴','💖','✨']);await fxStamp('孫が誕生！','#f2a516');
+      const t=gifts(round100(300*yf()));renderAll();
+      await say(`👴 孫が生まれた！ 社長もついにおじいちゃん（おばあちゃん）！<br>ライバル社長たちからお祝い <b>${fmt(t)}</b><br><small>孫も車に乗ってドライブ旅に参加</small>`,T);break;}
     case 'baby':{
       if(full){await say(`👶 おめでたい話が…と思ったら車が満員！<br>定員の多い車に乗りかえよう（ワゴンは8人乗り）`,T);break}
       const kid=p.married; p.pax.push(kid?'kid':'pet'); renderAll(); fxHearts(['👶','🍼','💖','✨','🐶']);
@@ -1515,13 +1623,37 @@ async function pachinko(i,node){
     await fxBanner('gold','🎰',`${res.reel.join(' ')}　+${fmt(pay)}`,`賭け金 ${fmt(bet)} が ${res.m}倍に！`,1700);
   }else{renderAll();fxFloat(node,'-'+fmt(bet),'#eb5757');log(`🎰 ${p.name}：パチンコで負け -${fmt(bet)}`);await fxBanner('red','😵','スッてしまった…',`-${fmt(bet)}`,1500)}
 }
+/* カットイン演出 */
+async function turnCutin(i){
+  const p=G.players[i], D=G.dest!=null?distFrom(G.dest):null, t=fxDur(p.human?1500:850);
+  const d=fxEl(`<div class="ci-band" style="--pc:${p.color}"><div class="ci-lines"></div></div><svg class="ci-car" viewBox="-22 -24 44 34">${carSVG(p.color,p.car,p.wrap)}</svg>
+    <div class="ci-txt"><div class="ci-m">${G.year}年目 ${G.month}月</div><div class="ci-n">${esc(p.name)}社長の番！</div>${D?`<div class="ci-s">🏁 ${NODES[G.dest].name}まで あと${D[p.pos]}マス${G.ghost.holder===i?'　'+ghostIc()+'取りつかれ中':''}</div>`:''}</div>`,'fx-cutin');
+  d.style.animationDuration=t+'ms'; d.querySelector('.ci-car').style.animationDuration=t+'ms'; sfx('engine');
+  if(tapMode()){d.style.animationPlayState='paused';d.style.animationDelay=(-t*.3)+'ms';d.querySelector('.ci-car').style.animationPlayState='paused';d.querySelector('.ci-car').style.animationDelay=(-t*.3)+'ms';await waitTap();d.remove();return}
+  await fxDone(d,t);
+}
+async function cardCutin(i,c){
+  const p=G.players[i], t=fxDur(1300);
+  const d=fxEl(`<div class="cc-burst"></div><div class="cc-card"><div class="cc-ic">${CARDS[c].ic}</div><div class="cc-nm">${CARDS[c].name}</div><div class="cc-ds">${CARDS[c].desc}</div></div><div class="cc-who">${esc(p.name)}社長が使った！</div>`,'fx-cardcut');
+  d.style.animationDuration=t+'ms'; sfx('card');
+  if(tapMode()){d.style.animation='none';await waitTap();d.remove();return}
+  await fxDone(d,t);
+}
+async function titleCutin(big,sub,kind){
+  const t=fxDur(1800);
+  const d=fxEl(`<div class="tc-big">${big}</div><div class="tc-sub">${sub}</div>`,'fx-titlecut fx-tc-'+kind);
+  d.style.animationDuration=t+'ms';
+  if(kind==='year') fxHearts(['🌸','🌸','🌸','✨']); else {fxCoins(26)}
+  sfx(kind==='year'?'fanfare':'jingle');
+  await fxDone(d,t);
+}
 const baseDice=i=>CARS[G.players[i].car].dice;
 const mi=()=>(G.year-1)*12+((G.month-4+12)%12);
 async function playTurn(i){
   const p=G.players[i];
   setZoom(PLAY_Z()); renderAll(); focusNode(p.pos);
   setActions('');
-  await toast(`${G.month}月　<span style="color:${p.color}">●</span> ${esc(p.name)} の番`,900);
+  await turnCutin(i);
   if(!p.human&&CPUCHARS[p.char]&&CPUCHARS[p.char].line.length&&Math.random()<.35) await toast(`💬 ${esc(p.name)}「${pick(CPUCHARS[p.char].line)}」`,1100);
   if(G.ghost.holder===i){await ghostAct(i); renderAll(); if(G.quit)return}
   if(p.skip>0){p.skip--;renderAll();await say(`${esc(p.name)} は今月お休み…💤`);return}
@@ -1999,7 +2131,7 @@ async function cardMenu(i){
 async function useCard(i,idx){
   const p=G.players[i], c=p.cards[idx];
   p.cards.splice(idx,1); renderHUD();
-  log(`🃏 ${p.name} が${CARDS[c].name}カードを使った`); sfx('card');
+  log(`🃏 ${p.name} が${CARDS[c].name}カードを使った`); await cardCutin(i,c);
   switch(c){
     case 'turbo': await toast(`🔥 ${esc(p.name)}：ターボ！ サイコロ${baseDice(i)+1}個！`,900); return {dice:baseDice(i)+1};
     case 'nitro': await toast(`🚀 ${esc(p.name)}：ニトロ点火！ サイコロ${baseDice(i)+2}個！`,900); return {dice:baseDice(i)+2};
@@ -2296,9 +2428,10 @@ async function startupGrowth(){
   G.turn=0;
 }
 async function settlement(){
+  await titleCutin('決算！',`📊 ${G.year}年目の収益を計算するよ`,'kessan');
   await startupGrowth();
   sfx('jingle');
-  const rows=G.players.map((p,i)=>{const inc=yearlyIncome(i), fam=(p.pax||[]).filter(x=>x!=='hitch').length, fb=round100(fam*500*yf())*(fam?1:0);p.money+=inc+fb;return {p,i,inc,fb}});
+  const rows=G.players.map((p,i)=>{const inc=yearlyIncome(i), fam=(p.pax||[]).filter(x=>x!=='hitch').length+(p.kidsOut||0), fb=round100(fam*500*yf())*(fam?1:0);p.money+=inc+fb;return {p,i,inc,fb}});
   renderAll();
   log(`📊 ${G.year}年目の決算`);
   const rank=[...G.players.keys()].sort((a,b)=>totalAssets(b)-totalAssets(a));
@@ -2359,8 +2492,9 @@ $('#sndBtn').onclick=()=>{audioInit();SND.mode=(SND.mode+2)%3;try{localStorage.s
 applySoundMode();
 $('#menuBtn').onclick=async()=>{
   const v=await modal({title:'メニュー',html:'<p>ゲームは毎ターン自動でセーブされます。</p>',buttons:[
-    {label:'🗾 都市一覧',value:'cities'},{label:'⏩ CPU速度切替',value:'speed'},{label:'🏠 タイトルへ',value:'title'},{label:'とじる',value:null,cls:'primary'}]});
+    {label:'🗾 都市一覧',value:'cities'},{label:'💬 メッセージ速度',value:'msg'},{label:'⏩ CPU速度切替',value:'speed'},{label:'🏠 タイトルへ',value:'title'},{label:'とじる',value:null,cls:'primary'}]});
   if(v==='cities') await showAllCities();
+  if(v==='msg'){const k=await modal({title:'💬 メッセージの速さ',html:'<p>自分の番のメッセージや演出の速さを選んでね。<br>「タップで進む」は、タップするまで次に進まないよ。</p>',buttons:[{label:'ゆっくり',value:'slow'},{label:'ふつう',value:'normal'},{label:'はやい',value:'fast'},{label:'タップで進む',value:'tap',cls:'primary'}]});if(k){PROF.msg=k;saveProf();if($('#msgSpeed'))$('#msgSpeed').value=k}}
   if(v==='speed'){G.speed=G.speed<=0.25?1:G.speed/2;await toast(`CPUスピード：${G.speed===1?'ふつう':G.speed===0.5?'はやい':'爆速'}`,900)}
   if(v==='title'){const ok=await modal({title:'タイトルへ戻る',html:'<p>今の番の最初から再開できるようにセーブします。</p>',buttons:[{label:'キャンセル',value:false},{label:'戻る',value:true,cls:'primary'}]});
     if(ok) location.reload();}
@@ -2419,6 +2553,7 @@ const IS_WEBAPP_HOST=/^https?:$/.test(location.protocol)&&!/claude|localhost-art
   subs();
   const ptl=()=>{$('#ptLabel').textContent=`（${PROF.points}pt）`};ptl();
   $('#shopBtn').onclick=async()=>{await openShop();ptl();subs()};
+  $('#msgSpeed').value=PROF.msg||'normal'; $('#msgSpeed').onchange=()=>{PROF.msg=$('#msgSpeed').value;saveProf()};
   const sv=loadSave();
   if(sv && sv.started){$('#resumeBtn').hidden=false;$('#resumeBtn').textContent=`つづきから（${sv.year}年目 ${sv.month}月）`}
   $('#startBtn').onclick=()=>{
