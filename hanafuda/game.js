@@ -243,7 +243,13 @@ function calcYaku(cards) {
 const yakuTotal = (y) => y.reduce((s, [, p]) => s + p, 0);
 const scoreOf = (cards) => yakuTotal(calcYaku(cards));
 
-/* ---------- state ---------- */
+/* ---------- state ----------
+ * The game engine always runs with two seats:
+ *   'p' = this device's player
+ *   'c' = CPU (MODE 'cpu') or the remote guest (MODE 'host')
+ * In MODE 'guest' this device runs no engine; it only renders views sent by the host.
+ */
+let MODE = 'cpu'; // 'cpu' | 'host' | 'guest'
 const S = {
   rounds: 12,
   round: 0,
@@ -255,15 +261,17 @@ const S = {
   cap: { p: [], c: [] },
   koi: { p: 0, c: 0 },
   last: { p: 0, c: 0 },
-  phase: 'idle',
-  selected: null,
+  wait: null,          // { who, kind: 'select' | 'drawPick' } — whose input the engine is waiting for
+  pickResolver: null,
   drawn: null,
   recent: new Set(),
   taking: new Set(),
-  fieldPick: null,   // resolver while waiting for player to pick a field card for the drawn card
+  msg: { p: '', c: '' },
 };
 const other = (w) => (w === 'p' ? 'c' : 'p');
-const NAME = { p: 'あなた', c: 'CPU' };
+const oppName = () => (MODE === 'cpu' ? 'CPU' : '相手');
+const nameFor = (viewer, w) => (viewer === w ? 'あなた' : oppName());
+const isHuman = (w) => w === 'p' || MODE === 'host';
 
 function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) {
@@ -277,65 +285,115 @@ const hasFour = (cards) => {
   const cnt = {};
   return cards.some((c) => (cnt[c.month] = (cnt[c.month] || 0) + 1) === 4);
 };
+const byMonth = (a, b) => a.month - b.month || a.id - b.id;
+const ids = (cards) => cards.map((c) => c.id);
+
+/* ---------- views (what one seat is allowed to see) ---------- */
+function viewFor(v) {
+  const o = other(v);
+  return {
+    round: S.round,
+    rounds: S.rounds,
+    oppName: MODE === 'cpu' ? 'CPU' : '相手',
+    me: { total: S.totals[v], koi: S.koi[v], oya: S.oya === v, hand: ids(S.hand[v].slice().sort(byMonth)), cap: ids(S.cap[v]) },
+    opp: { total: S.totals[o], koi: S.koi[o], oya: S.oya === o, handCount: S.hand[o].length, cap: ids(S.cap[o]) },
+    field: ids(S.field),
+    deckCount: S.deck.length,
+    drawn: S.drawn ? S.drawn.id : null,
+    recent: [...S.recent],
+    taking: [...S.taking],
+    phase: S.wait && S.wait.who === v ? S.wait.kind : 'busy',
+    msg: S.msg[v],
+  };
+}
 
 /* ---------- rendering ---------- */
 const $ = (id) => document.getElementById(id);
+const UI = { selected: null, hint: '' }; // local-only UI state
+let V = null;                            // the view currently on screen
 
-function renderCaptured(el, cards) {
+function renderCaptured(el, cards, recent) {
   let html = '';
   for (const t of TYPE_ORDER) {
     const g = cards.filter((c) => c.type === t).sort((a, b) => a.month - b.month);
     if (!g.length) continue;
-    html += `<div class="cap-group">${g.map((c) => cardHTML(c, S.recent.has(c.id) ? 'recent' : '')).join('')}<span class="count">${TYPE_LABEL[t]}${g.length}</span></div>`;
+    html += `<div class="cap-group">${g.map((c) => cardHTML(c, recent.has(c.id) ? 'recent' : '')).join('')}<span class="count">${TYPE_LABEL[t]}${g.length}</span></div>`;
   }
   el.innerHTML = html;
 }
-function yakuLine(w) {
-  const y = calcYaku(S.cap[w]);
+function yakuLine(cards) {
+  const y = calcYaku(cards);
   return y.length ? y.map(([n, p]) => `${n} ${p}文`).join(' ・ ') + `（計 ${yakuTotal(y)}文）` : '';
 }
 
-function render() {
-  $('round-info').textContent = S.round ? `${S.round}月目 / ${S.rounds}` : '';
-  $('p-total').textContent = S.totals.p;
-  $('cpu-total').textContent = S.totals.c;
-  $('p-oya').classList.toggle('on', S.oya === 'p');
-  $('cpu-oya').classList.toggle('on', S.oya === 'c');
-  $('p-koi').textContent = S.koi.p ? `こいこい×${S.koi.p}` : '';
-  $('cpu-koi').textContent = S.koi.c ? `こいこい×${S.koi.c}` : '';
+function renderView(view) {
+  V = view;
+  const C = (list) => list.map((i) => CARDS[i]);
+  const field = C(view.field);
+  const hand = C(view.me.hand);
+  const recent = new Set(view.recent);
+  const taking = new Set(view.taking);
+  const fieldMatches = (card) => field.filter((f) => f.month === card.month);
+  if (view.phase !== 'select' || !view.me.hand.includes(UI.selected)) UI.selected = null;
+  if (view.phase !== 'select') UI.hint = '';
 
-  $('cpu-hand').innerHTML = S.hand.c.map(backHTML).join('');
+  $('round-info').textContent = view.round ? `${view.round}月目 / ${view.rounds}` : '';
+  $('opp-name').textContent = view.oppName;
+  $('p-total').textContent = view.me.total;
+  $('cpu-total').textContent = view.opp.total;
+  $('p-oya').classList.toggle('on', view.me.oya && !!view.round);
+  $('cpu-oya').classList.toggle('on', view.opp.oya && !!view.round);
+  $('p-koi').textContent = view.me.koi ? `こいこい×${view.me.koi}` : '';
+  $('cpu-koi').textContent = view.opp.koi ? `こいこい×${view.opp.koi}` : '';
 
-  const sel = S.selected != null ? CARDS[S.selected] : null;
-  const pickable = S.phase === 'select' || S.phase === 'drawPick';
-  const target = S.phase === 'drawPick' ? S.drawn : sel;
-  $('field').innerHTML = S.field.map((c) => {
-    let cls = [];
-    if (pickable && target && c.month === target.month) cls.push('match');
-    if (S.recent.has(c.id)) cls.push('recent');
-    if (S.taking.has(c.id)) cls.push('taking');
+  $('cpu-hand').innerHTML = Array.from({ length: view.opp.handCount }, backHTML).join('');
+
+  const drawn = view.drawn != null ? CARDS[view.drawn] : null;
+  const sel = UI.selected != null ? CARDS[UI.selected] : null;
+  const target = view.phase === 'drawPick' ? drawn : view.phase === 'select' ? sel : null;
+  $('field').innerHTML = field.map((c) => {
+    const cls = [];
+    if (target && c.month === target.month) cls.push('match');
+    if (recent.has(c.id)) cls.push('recent');
+    if (taking.has(c.id)) cls.push('taking');
     return cardHTML(c, cls.join(' '));
   }).join('');
 
   const handEl = $('p-hand');
-  handEl.classList.toggle('active', S.phase === 'select');
-  handEl.innerHTML = S.hand.p.map((c) => {
-    let cls = [];
-    if (S.selected === c.id) cls.push('selected');
-    if (S.phase === 'select' && matchesOf(c).length) cls.push('canmatch');
+  handEl.classList.toggle('active', view.phase === 'select');
+  handEl.innerHTML = hand.map((c) => {
+    const cls = [];
+    if (UI.selected === c.id) cls.push('selected');
+    if (view.phase === 'select' && fieldMatches(c).length) cls.push('canmatch');
     return cardHTML(c, cls.join(' '));
   }).join('');
 
-  $('deck-count').textContent = S.deck.length || '';
-  $('deck').style.visibility = S.deck.length ? 'visible' : 'hidden';
-  $('drawn').innerHTML = S.drawn ? cardHTML(S.drawn, 'recent') : '';
+  $('deck-count').textContent = view.deckCount || '';
+  $('deck').style.visibility = view.deckCount ? 'visible' : 'hidden';
+  $('drawn').innerHTML = drawn ? cardHTML(drawn, 'recent') : '';
 
-  renderCaptured($('p-cap'), S.cap.p);
-  renderCaptured($('cpu-cap'), S.cap.c);
-  $('p-yaku').textContent = yakuLine('p');
-  $('cpu-yaku').textContent = yakuLine('c');
+  renderCaptured($('p-cap'), C(view.me.cap), recent);
+  renderCaptured($('cpu-cap'), C(view.opp.cap), recent);
+  $('p-yaku').textContent = yakuLine(C(view.me.cap));
+  $('cpu-yaku').textContent = yakuLine(C(view.opp.cap));
+  $('message').innerHTML = UI.hint || view.msg || '';
 }
-const msg = (t) => { $('message').innerHTML = t; };
+
+// Engine-side render: draw our own seat, and push the guest's view over the network.
+function render() {
+  if (MODE === 'guest') return;
+  renderView(viewFor('p'));
+  if (MODE === 'host') NET.send({ t: 'view', v: viewFor('c') });
+}
+// Set the status line for both seats. `f` gets the viewer seat and returns text.
+function say(f) {
+  S.msg = { p: f('p'), c: f('c') };
+  render();
+}
+function hint(t) {
+  UI.hint = t;
+  $('message').innerHTML = t || (V && V.msg) || '';
+}
 
 function cutin(text) {
   const d = document.createElement('div');
@@ -344,21 +402,32 @@ function cutin(text) {
   document.body.appendChild(d);
   setTimeout(() => d.remove(), 1300);
 }
+function cutinAll(text) {
+  cutin(text);
+  if (MODE === 'host') NET.send({ t: 'cutin', text });
+}
 
 /* ---------- modal ---------- */
+let modalResolve = null;
 function modal(html, buttons) {
+  if (modalResolve) { const r = modalResolve; modalResolve = null; r(undefined); }
   return new Promise((resolve) => {
     const m = $('modal');
-    m.innerHTML = html + `<div class="btns">${buttons.map((b, i) => `<button class="btn ${b.alt ? 'alt' : ''}" data-i="${i}">${b.label}</button>`).join('')}</div>`;
+    m.innerHTML = html + (buttons.length ? `<div class="btns">${buttons.map((b, i) => `<button class="btn ${b.alt ? 'alt' : ''}" data-i="${i}">${b.label}</button>`).join('')}</div>` : '');
     $('overlay').classList.remove('hidden');
+    modalResolve = resolve;
     m.querySelectorAll('.btn').forEach((btn) => {
-      btn.onclick = () => {
-        $('overlay').classList.add('hidden');
-        resolve(buttons[+btn.dataset.i].value);
-      };
+      btn.onclick = () => closeModal(buttons[+btn.dataset.i].value);
     });
   });
 }
+function closeModal(value) {
+  $('overlay').classList.add('hidden');
+  const r = modalResolve;
+  modalResolve = null;
+  if (r) r(value);
+}
+const modalOpen = () => !$('overlay').classList.contains('hidden');
 const yakuListHTML = (y) => `<ul class="yaku-list">${y.map(([n, p]) => `<li><span>${n}</span><span>${p}文</span></li>`).join('')}</ul>`;
 
 /* ---------- core moves ---------- */
@@ -373,7 +442,7 @@ async function resolveCard(w, card, target) {
     S.recent.clear();
     return;
   }
-  const take = ms.length === 3 ? ms : [target || ms[0]];
+  const take = ms.length === 3 ? ms : [target && ms.includes(target) ? target : ms[0]];
   S.taking = new Set([card.id, ...take.map((c) => c.id)]);
   render();
   await sleep(650);
@@ -394,14 +463,13 @@ async function drawPhase(w) {
   const ms = matchesOf(card);
   let target = null;
   if (ms.length === 2) {
-    if (w === 'p') {
-      S.phase = 'drawPick';
-      msg(`山札から <b>${card.name}</b>。取る札を場から選んでください`);
-      render();
-      target = await new Promise((r) => (S.fieldPick = r));
-      S.fieldPick = null;
-      S.phase = 'busy';
-      msg('');
+    if (isHuman(w)) {
+      S.wait = { who: w, kind: 'drawPick' };
+      say((v) => (v === w ? `山札から <b>${card.name}</b>。取る札を場から選んでください` : `${nameFor(v, w)}が取る札を選んでいます…`));
+      target = await new Promise((r) => (S.pickResolver = r));
+      S.pickResolver = null;
+      S.wait = null;
+      say(() => '');
     } else {
       target = ms.reduce((a, b) => (evalTake('c', [card, b]) > evalTake('c', [card, a]) ? b : a));
     }
@@ -410,34 +478,37 @@ async function drawPhase(w) {
   await resolveCard(w, card, target);
 }
 
+function koiAskHTML(y, score) {
+  return `<h2>役ができました！</h2>${yakuListHTML(y)}<p>現在 <span class="big">${score}</span> 文</p>
+    <p style="font-size:13px">「こいこい」で続行すると役を伸ばせますが、相手に上がられると相手の得点が2倍になります。</p>`;
+}
+const KOI_BUTTONS = [{ label: 'こいこい', value: true }, { label: '勝負！', value: false, alt: true }];
+
 // After a full turn: check for new yaku → koi-koi decision
 async function afterTurn(w) {
   const y = calcYaku(S.cap[w]);
   const score = yakuTotal(y);
   if (score > S.last[w]) {
     S.last[w] = score;
-    render();
     const canKoi = S.hand[w].length > 0;
-    let koi;
-    if (w === 'p') {
-      if (!canKoi) koi = false;
-      else {
-        koi = await modal(
-          `<h2>役ができました！</h2>${yakuListHTML(y)}<p>現在 <span class="big">${score}</span> 文</p>
-           <p style="font-size:13px">「こいこい」で続行すると役を伸ばせますが、相手に上がられると相手の得点が2倍になります。</p>`,
-          [{ label: 'こいこい', value: true }, { label: '勝負！', value: false, alt: true }]
-        );
-      }
+    let koi = false;
+    if (!canKoi) {
+      koi = false;
+    } else if (w === 'p') {
+      if (MODE === 'host') say((v) => (v === 'p' ? '' : '相手が役を作りました。こいこいするか考えています…'));
+      koi = await modal(koiAskHTML(y, score), KOI_BUTTONS);
+    } else if (MODE === 'host') {
+      say((v) => (v === 'p' ? '相手が役を作りました。こいこいするか考えています…' : ''));
+      koi = await NET.ask({ t: 'koi-ask', html: koiAskHTML(y, score) });
     } else {
-      koi = canKoi && cpuWantsKoi(score);
-      msg(`CPU：${y.map(([n]) => n).join('・')}`);
+      koi = cpuWantsKoi(score);
+      say(() => `CPU：${y.map(([n]) => n).join('・')}`);
       await sleep(900);
     }
     if (koi) {
       S.koi[w]++;
-      cutin('こいこい！');
-      msg(`${NAME[w]}が「こいこい」！`);
-      render();
+      cutinAll('こいこい！');
+      say((v) => `${nameFor(v, w)}が「こいこい」！`);
       await sleep(1300);
     } else {
       return endRound(w);
@@ -448,53 +519,80 @@ async function afterTurn(w) {
 }
 
 function nextTurn(w) {
-  if (w === 'p') {
-    S.phase = 'select';
-    S.selected = null;
-    msg('手札を選んでください（<span style="color:var(--gold)">●</span> は場に同じ月の札あり）');
-    render();
-  } else {
-    cpuTurn();
-  }
+  if (!isHuman(w)) return cpuTurn();
+  S.wait = { who: w, kind: 'select' };
+  say((v) => (v === w
+    ? '手札を選んでください（<span style="color:var(--gold)">●</span> は場に同じ月の札あり）'
+    : `${nameFor(v, w)}の番…`));
 }
 
-/* ---------- player input ---------- */
-async function playerPlay(card, target) {
-  S.phase = 'busy';
-  S.selected = null;
-  msg('');
-  S.hand.p = S.hand.p.filter((c) => c !== card);
-  await resolveCard('p', card, target);
-  await drawPhase('p');
-  await afterTurn('p');
+// An input from seat `w` (local player or remote guest). Invalid input is ignored.
+async function handlePlay(w, cardId, targetId) {
+  if (!S.wait || S.wait.who !== w || S.wait.kind !== 'select') return;
+  const card = S.hand[w].find((c) => c.id === cardId);
+  if (!card) return;
+  const ms = matchesOf(card);
+  const target = targetId == null ? null : ms.find((c) => c.id === targetId) || null;
+  if (ms.length === 2 && !target) return;
+  S.wait = null;
+  say(() => '');
+  S.hand[w] = S.hand[w].filter((c) => c !== card);
+  await resolveCard(w, card, target);
+  await drawPhase(w);
+  await afterTurn(w);
+}
+function handlePick(w, id) {
+  if (!S.wait || S.wait.who !== w || S.wait.kind !== 'drawPick' || !S.pickResolver) return;
+  const fc = S.field.find((c) => c.id === id);
+  if (fc && fc.month === S.drawn.month) S.pickResolver(fc);
+}
+
+/* ---------- local input (works for every mode, on the current view V) ---------- */
+function submitPlay(cardId, targetId) {
+  UI.selected = null;
+  UI.hint = '';
+  if (MODE === 'guest') {
+    NET.send({ t: 'play', card: cardId, target: targetId });
+    renderView(Object.assign({}, V, { phase: 'busy' }));
+  } else {
+    handlePlay('p', cardId, targetId);
+  }
+}
+function submitPick(id) {
+  if (MODE === 'guest') {
+    NET.send({ t: 'pick', id });
+    renderView(Object.assign({}, V, { phase: 'busy' }));
+  } else {
+    handlePick('p', id);
+  }
 }
 
 function onHandClick(id) {
-  if (S.phase !== 'select') return;
+  if (!V || V.phase !== 'select') return;
   const card = CARDS[id];
-  const ms = matchesOf(card);
-  if (S.selected === id) {
-    if (ms.length === 2) { msg('取る札を場から選んでください'); return; }
-    playerPlay(card, ms[0] || null);
+  const ms = V.field.map((i) => CARDS[i]).filter((f) => f.month === card.month);
+  if (UI.selected === id) {
+    if (ms.length === 2) { hint('取る札を場から選んでください'); return; }
+    submitPlay(id, ms.length === 1 ? ms[0].id : null);
     return;
   }
-  S.selected = id;
-  if (!ms.length) msg(`<b>${card.name}</b>：合う札がありません。もう一度タップで場に出します`);
-  else if (ms.length === 1) msg(`<b>${card.name}</b>：もう一度タップ、または光っている札をタップで取ります`);
-  else if (ms.length === 2) msg(`<b>${card.name}</b>：取りたい札を場から選んでください`);
-  else msg(`<b>${card.name}</b>：同じ月が3枚！もう一度タップで全部取ります`);
-  render();
+  UI.selected = id;
+  if (!ms.length) UI.hint = `<b>${card.name}</b>：合う札がありません。もう一度タップで場に出します`;
+  else if (ms.length === 1) UI.hint = `<b>${card.name}</b>：もう一度タップ、または光っている札をタップで取ります`;
+  else if (ms.length === 2) UI.hint = `<b>${card.name}</b>：取りたい札を場から選んでください`;
+  else UI.hint = `<b>${card.name}</b>：同じ月が3枚！もう一度タップで全部取ります`;
+  renderView(V);
 }
 
 function onFieldClick(id) {
+  if (!V) return;
   const fc = CARDS[id];
-  if (S.phase === 'drawPick' && S.fieldPick && fc.month === S.drawn.month) {
-    S.fieldPick(fc);
+  if (V.phase === 'drawPick' && V.drawn != null && fc.month === CARDS[V.drawn].month) {
+    submitPick(id);
     return;
   }
-  if (S.phase === 'select' && S.selected != null) {
-    const card = CARDS[S.selected];
-    if (fc.month === card.month) playerPlay(card, fc);
+  if (V.phase === 'select' && UI.selected != null && fc.month === CARDS[UI.selected].month) {
+    submitPlay(UI.selected, id);
   }
 }
 
@@ -542,9 +640,7 @@ function cpuWantsKoi(score) {
   return Math.random() < 0.45;
 }
 async function cpuTurn() {
-  S.phase = 'busy';
-  msg('CPUの番…');
-  render();
+  say(() => 'CPUの番…');
   await sleep(700);
   const { card, target } = cpuChoose();
   S.hand.c = S.hand.c.filter((c) => c !== card);
@@ -561,8 +657,8 @@ function deal() {
     S.hand.c = S.deck.splice(0, 8);
     S.field = S.deck.splice(0, 8);
   } while (hasFour(S.field) || hasFour(S.hand.p) || hasFour(S.hand.c));
-  const byMonth = (a, b) => a.month - b.month || a.id - b.id;
   S.hand.p.sort(byMonth);
+  S.hand.c.sort(byMonth);
   S.field.sort(byMonth);
 }
 
@@ -571,53 +667,77 @@ async function startRound() {
   S.cap = { p: [], c: [] };
   S.koi = { p: 0, c: 0 };
   S.last = { p: 0, c: 0 };
-  S.selected = null;
+  S.wait = null;
   S.drawn = null;
   deal();
-  render();
-  msg(`${S.round}月目　親：${NAME[S.oya]}`);
+  say((v) => `${S.round}月目　親：${nameFor(v, S.oya)}`);
   await sleep(900);
   nextTurn(S.oya);
 }
 
+// Show a dialog on both seats; resolves with [localValue, remoteValue].
+function modalBoth(htmlFor, buttons) {
+  const local = modal(htmlFor('p'), buttons);
+  if (MODE !== 'host') return local.then((a) => [a, a]);
+  const remote = NET.ask({ t: 'modal', html: htmlFor('c'), buttons });
+  return Promise.all([
+    local.then((a) => {
+      if (NET.pending) modal('<p>相手を待っています…</p>', []);
+      return a;
+    }),
+    remote,
+  ]).then((r) => { if (modalOpen()) closeModal(); NET.send({ t: 'close' }); return r; });
+}
+
 async function endRound(winner) {
-  S.phase = 'idle';
-  S.selected = null;
-  render();
-  let html;
-  if (!winner) {
-    html = `<h2>流れ</h2><p>どちらも上がれませんでした。</p><p>親は${NAME[S.oya]}のままです。</p>`;
-  } else {
-    const y = calcYaku(S.cap[winner]);
+  S.wait = null;
+  let y = [], pts = 0;
+  const notes = [];
+  if (winner) {
+    y = calcYaku(S.cap[winner]);
     const base = yakuTotal(y);
-    let pts = base;
-    const notes = [];
+    pts = base;
     if (base >= 7) { pts *= 2; notes.push('7文以上で2倍'); }
     if (S.koi[other(winner)] > 0) { pts *= 2; notes.push('相手のこいこいで2倍'); }
     S.totals[winner] += pts;
-    S.oya = winner;
-    html = `<h2>${winner === 'p' ? 'あなたの上がり！' : 'CPUの上がり'}</h2>
-      ${yakuListHTML(y)}
-      ${notes.length ? `<p style="font-size:14px">${notes.join(' / ')}</p>` : ''}
-      <p>獲得 <span class="big">${pts}</span> 文</p>`;
   }
-  render();
-  html += `<p>あなた ${S.totals.p} 文　－　CPU ${S.totals.c} 文</p>`;
+  const prevOya = S.oya;
+  if (winner) S.oya = winner;
+  say(() => '');
   const last = S.round >= S.rounds;
-  if (last) clearSave(); else saveGame();
-  await modal(html, [{ label: last ? '結果を見る' : '次の月へ', value: true }]);
+  if (MODE === 'cpu') { if (last) clearSave(); else saveGame(); }
+  const htmlFor = (v) => {
+    let h;
+    if (!winner) h = `<h2>流れ</h2><p>どちらも上がれませんでした。</p><p>親は${nameFor(v, prevOya)}のままです。</p>`;
+    else {
+      h = `<h2>${winner === v ? 'あなたの上がり！' : `${oppName()}の上がり`}</h2>
+        ${yakuListHTML(y)}
+        ${notes.length ? `<p style="font-size:14px">${notes.join(' / ')}</p>` : ''}
+        <p>${winner === v ? '獲得' : '相手の獲得'} <span class="big">${pts}</span> 文</p>`;
+    }
+    return h + `<p>あなた ${S.totals[v]} 文　－　${oppName()} ${S.totals[other(v)]} 文</p>`;
+  };
+  await modalBoth(htmlFor, [{ label: last ? '結果を見る' : '次の月へ', value: true }]);
   if (last) return gameOver();
   startRound();
 }
 
 async function gameOver() {
-  const { p, c } = S.totals;
-  const title = p > c ? 'あなたの勝ち！' : p < c ? 'CPUの勝ち…' : '引き分け';
-  await modal(
-    `<h2>${title}</h2><p>あなた <span class="big">${p}</span> 文</p><p>CPU <span class="big">${c}</span> 文</p>`,
-    [{ label: 'もう一度遊ぶ', value: true }]
-  );
-  showTitle();
+  const htmlFor = (v) => {
+    const me = S.totals[v], op = S.totals[other(v)];
+    const title = me > op ? 'あなたの勝ち！' : me < op ? `${oppName()}の勝ち…` : '引き分け';
+    return `<h2>${title}</h2><p>あなた <span class="big">${me}</span> 文</p><p>${oppName()} <span class="big">${op}</span> 文</p>`;
+  };
+  if (MODE === 'cpu') {
+    await modal(htmlFor('p'), [{ label: 'もう一度遊ぶ', value: true }]);
+    return showTitle();
+  }
+  const [a, b] = await modalBoth(htmlFor, [{ label: 'もう一度対戦', value: true }, { label: 'やめる', value: false, alt: true }]);
+  if (a && b) return startMatch(S.rounds);
+  NET.send({ t: 'bye' });
+  NET.closing = true;
+  await modal(`<h2>対戦終了</h2><p>${a ? '相手が退出しました。' : 'おつかれさまでした！'}</p>`, [{ label: 'タイトルへ', value: true }]);
+  toTitle();
 }
 
 function rulesHTML() {
@@ -658,11 +778,11 @@ function rulesHTML() {
   </div>`;
 }
 $('rules-btn').onclick = () => {
-  if (!$('overlay').classList.contains('hidden')) return; // don't interrupt another dialog
+  if (modalOpen()) return; // don't interrupt another dialog
   modal(rulesHTML(), [{ label: '閉じる', value: true }]);
 };
 
-/* ---------- save / resume (月の区切りごとに保存) ---------- */
+/* ---------- save / resume (CPU戦のみ・月の区切りごとに保存) ---------- */
 const SAVE_KEY = 'hanafuda-koikoi-save';
 function saveGame() {
   try {
@@ -680,30 +800,327 @@ function clearSave() {
   try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
 }
 
-async function showTitle() {
+/* =========================================================
+ *  オンライン対戦 (PeerJS / WebRTC P2P)
+ *  部屋を作った側(ホスト)がゲームを進行し、相手(ゲスト)には
+ *  見てよい情報だけを送る。ゲストは操作を送り返すだけ。
+ * ========================================================= */
+const PEER_PREFIX = 'hanafuda-koikoi-v1-';
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const genCode = () => Array.from({ length: 6 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
+const normCode = (s) => (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+function peerOptions() {
+  // テスト用: ?peerhost=127.0.0.1&peerport=9000 で自前のPeerServerを使う
+  const q = new URLSearchParams(location.search);
+  if (!q.get('peerhost')) return { debug: 0 };
+  return { host: q.get('peerhost'), port: +q.get('peerport') || 9000, path: q.get('peerpath') || '/', secure: q.get('peersecure') === '1', debug: 0 };
+}
+
+let peerLib = null;
+function loadPeer() {
+  if (window.Peer) return Promise.resolve();
+  if (!peerLib) {
+    peerLib = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'vendor/peerjs.min.js';
+      s.onload = resolve;
+      s.onerror = () => { peerLib = null; reject(new Error('load')); };
+      document.head.appendChild(s);
+    });
+  }
+  return peerLib;
+}
+
+const NET = {
+  peer: null,
+  conn: null,
+  role: null,
+  seq: 0,
+  pending: 0,
+  waiters: {},
+  lastSeen: 0,
+  timer: null,
+  closing: false,
+  send(m) {
+    if (this.conn && this.conn.open) this.conn.send(m);
+  },
+  // send a question to the guest and wait for its answer
+  ask(m) {
+    const q = ++this.seq;
+    this.pending++;
+    return new Promise((resolve) => {
+      this.waiters[q] = (v) => { this.pending--; resolve(v); };
+      this.send(Object.assign({ q }, m));
+    });
+  },
+  attach(conn, role) {
+    this.conn = conn;
+    this.role = role;
+    conn.on('data', (d) => { this.lastSeen = Date.now(); onNetData(d); });
+    conn.on('close', () => onDisconnect());
+    conn.on('error', () => onDisconnect());
+    conn.on('open', () => {
+      this.lastSeen = Date.now();
+      clearInterval(this.timer);
+      this.timer = setInterval(() => {
+        this.send({ t: 'ping' });
+        if (Date.now() - this.lastSeen > 45000) onDisconnect();
+      }, 4000);
+    });
+  },
+  close() {
+    this.closing = true;
+    clearInterval(this.timer);
+    try { this.conn && this.conn.close(); } catch (e) { /* ignore */ }
+    try { this.peer && this.peer.destroy(); } catch (e) { /* ignore */ }
+  },
+};
+
+function onNetData(d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'ping') return;
+  if (NET.role === 'host') {
+    if (d.t === 'ans' && NET.waiters[d.q]) { const w = NET.waiters[d.q]; delete NET.waiters[d.q]; w(d.value); }
+    else if (d.t === 'play') handlePlay('c', +d.card, d.target == null ? null : +d.target);
+    else if (d.t === 'pick') handlePick('c', +d.id);
+    else if (d.t === 'bye') onDisconnect(true);
+    return;
+  }
+  // guest
+  const answer = (q, value) => NET.send({ t: 'ans', q, value });
+  switch (d.t) {
+    case 'start':
+      NET.waitingModal = false;
+      if (modalOpen()) closeModal();
+      break;
+    case 'view':
+      renderView(d.v);
+      break;
+    case 'cutin':
+      cutin(d.text);
+      break;
+    case 'koi-ask':
+      modal(d.html, KOI_BUTTONS).then((v) => answer(d.q, !!v));
+      break;
+    case 'modal':
+      modal(d.html, d.buttons).then((v) => {
+        if (v === undefined) return;
+        answer(d.q, v);
+        if (v === false) { // 自分が「やめる」を選んだ
+          NET.closing = true;
+          modal('<h2>対戦終了</h2><p>おつかれさまでした！</p>', [{ label: 'タイトルへ', value: true }]).then((v) => { if (v) toTitle(); });
+        } else {
+          NET.waitingModal = true;
+          modal('<p>相手を待っています…</p>', []);
+        }
+      });
+      break;
+    case 'close':
+      if (NET.waitingModal && modalOpen()) closeModal();
+      NET.waitingModal = false;
+      break;
+    case 'bye':
+      onDisconnect(true);
+      break;
+  }
+}
+
+function onDisconnect(left) {
+  if (NET.closing) return;
+  NET.closing = true;
+  clearInterval(NET.timer);
+  modal(
+    `<h2>${left ? '相手が退出しました' : '接続が切れました'}</h2><p>${left ? '' : '通信が途切れたため、対戦を終了します。'}</p>`,
+    [{ label: 'タイトルへ', value: true }]
+  ).then((v) => { if (v) toTitle(); });
+}
+
+function toTitle() {
+  NET.close();
+  const u = new URL(location.href);
+  u.searchParams.delete('room');
+  location.replace(u.toString());
+}
+
+function inviteURL(code) {
+  const u = new URL(location.href);
+  u.hash = '';
+  u.searchParams.set('room', code);
+  return u.toString();
+}
+
+// ホスト: 部屋を作って相手を待つ
+async function hostFlow() {
+  const rounds = await modal('<h2>部屋を作る</h2><p>何か月で対戦しますか？</p>', [
+    { label: '3か月', value: 3, alt: true }, { label: '6か月', value: 6, alt: true }, { label: '12か月', value: 12 },
+    { label: '戻る', value: 'back', alt: true },
+  ]);
+  if (rounds === 'back' || rounds === undefined) return showTitle();
+  modal('<h2>準備中…</h2><p>部屋を作っています</p>', [{ label: 'やめる', value: 'cancel', alt: true }]).then((v) => { if (v === 'cancel') toTitle(); });
+  try { await loadPeer(); } catch (e) { return netError('通信ライブラリを読み込めませんでした。インターネット接続を確認してください。'); }
+
+  const open = (code) => {
+    const peer = new Peer(PEER_PREFIX + code, peerOptions());
+    NET.peer = peer;
+    peer.on('open', () => showRoom(code));
+    peer.on('error', (e) => {
+      if (e.type === 'unavailable-id') { peer.destroy(); open(genCode()); }
+      else if (!NET.conn || !NET.conn.open) netError('サーバーに接続できませんでした。（' + e.type + '）');
+    });
+    peer.on('disconnected', () => { if (!NET.conn && !NET.closing) peer.reconnect(); });
+    peer.on('connection', (conn) => {
+      if (NET.conn) { conn.on('open', () => conn.close()); return; } // 満員
+      NET.attach(conn, 'host');
+      conn.on('open', () => {
+        MODE = 'host';
+        closeModal();
+        startMatch(rounds);
+      });
+    });
+  };
+  open(genCode());
+}
+
+function showRoom(code) {
+  const url = inviteURL(code);
+  modal(
+    `<h2>対戦相手を待っています</h2>
+     <p>相手に部屋番号か招待リンクを送ってください</p>
+     <div class="room-code">${code}</div>
+     <input class="room-link" id="room-link" value="${url}" readonly>
+     <div class="btns">
+       <button class="btn-inline" id="share-btn">${navigator.share ? '招待リンクを送る' : 'リンクをコピー'}</button>
+     </div>
+     <p class="waiting-dots">相手の参加を待っています</p>`,
+    [{ label: 'やめる', value: 'cancel', alt: true }]
+  ).then((v) => { if (v === 'cancel') toTitle(); });
+  $('room-link').onclick = (e) => e.target.select();
+  $('share-btn').onclick = async () => {
+    if (navigator.share) {
+      try { await navigator.share({ title: '花札こいこい', text: `花札こいこいで対戦しよう！部屋番号：${code}`, url }); } catch (e) { /* cancelled */ }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      $('share-btn').textContent = 'コピーしました！';
+    } catch (e) {
+      $('room-link').select();
+      document.execCommand && document.execCommand('copy');
+      $('share-btn').textContent = 'コピーしました！';
+    }
+  };
+}
+
+// ゲスト: 部屋番号で参加
+async function joinFlow(prefill) {
+  let code = normCode(prefill);
+  if (!code) {
+    const p = modal(
+      `<h2>部屋に入る</h2><p>相手から教えてもらった部屋番号（6文字）を入力してください</p>
+       <input class="room-input" id="room-input" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234">`,
+      [{ label: '入る', value: 'join' }, { label: '戻る', value: 'back', alt: true }]
+    );
+    const input = $('room-input');
+    input.focus();
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') closeModal('join'); });
+    const v = await p;
+    if (v !== 'join') return showTitle();
+    code = normCode(input.value);
+  }
+  if (code.length !== 6) {
+    await modal('<h2>部屋番号が正しくありません</h2><p>6文字の部屋番号を入力してください。</p>', [{ label: 'OK', value: true }]);
+    return joinFlow();
+  }
+  modal(`<h2>接続中…</h2><p>部屋 <b>${code}</b> に入っています</p>`, [{ label: 'やめる', value: 'cancel', alt: true }]).then((v) => { if (v === 'cancel') toTitle(); });
+  try { await loadPeer(); } catch (e) { return netError('通信ライブラリを読み込めませんでした。インターネット接続を確認してください。'); }
+
+  MODE = 'guest';
+  const peer = new Peer(peerOptions());
+  NET.peer = peer;
+  const timeout = setTimeout(() => {
+    if (!NET.conn || !NET.conn.open) netError('接続できませんでした。部屋番号を確認するか、もう一度お試しください。');
+  }, 20000);
+  peer.on('open', () => {
+    const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
+    NET.attach(conn, 'guest');
+    conn.on('open', () => { clearTimeout(timeout); NET.send({ t: 'hello' }); });
+  });
+  peer.on('error', (e) => {
+    clearTimeout(timeout);
+    if (e.type === 'peer-unavailable') netError(`部屋 <b>${code}</b> が見つかりませんでした。部屋番号を確認してください。`);
+    else if (!NET.conn || !NET.conn.open) netError('サーバーに接続できませんでした。（' + e.type + '）');
+  });
+}
+
+function netError(text) {
+  if (NET.closing) return;
+  NET.closing = true;
+  modal(`<h2>接続エラー</h2><p>${text}</p>`, [{ label: 'タイトルへ', value: true }]).then((v) => { if (v) toTitle(); });
+}
+
+// ホスト側: 対戦開始（親はランダム）
+function startMatch(rounds) {
+  S.rounds = rounds;
+  S.round = 0;
+  S.totals = { p: 0, c: 0 };
+  S.oya = Math.random() < 0.5 ? 'p' : 'c';
+  NET.send({ t: 'start' });
+  startRound();
+}
+
+/* ---------- title ---------- */
+function resetBoard() {
   S.round = 0;
   S.totals = { p: 0, c: 0 };
   S.oya = 'p';
-  S.phase = 'idle';
+  S.wait = null;
+  S.drawn = null;
   S.deck = []; S.field = []; S.hand = { p: [], c: [] }; S.cap = { p: [], c: [] };
+  S.koi = { p: 0, c: 0 };
+  S.msg = { p: '', c: '' };
   render();
-  msg('');
+}
+
+async function showTitle() {
+  MODE = 'cpu';
+  resetBoard();
   const save = loadSave();
-  const rounds = await modal(
+  const choice = await modal(
     `<h2>花札 こいこい</h2>
      <div class="cards-row">${[0, 8, 28, 40, 44].map((i) => cardHTML(CARDS[i])).join('')}</div>
-     <p>CPUと「こいこい」で勝負！<br>何か月で遊びますか？</p>
-     ${save ? `<p style="font-size:14px">前回の続き：${save.round + 1}月目 / ${save.rounds}（あなた ${save.totals.p} 文・CPU ${save.totals.c} 文）</p>` : ''}`,
-    (save ? [{ label: '続きから', value: 'resume' }] : []).concat(
-      [{ label: '3か月', value: 3, alt: true }, { label: '6か月', value: 6, alt: true }, { label: '12か月', value: 12, alt: !!save }])
+     <p>CPUや友だちと「こいこい」で勝負！</p>
+     ${save ? `<p style="font-size:14px">CPU戦の続き：${save.round + 1}月目 / ${save.rounds}（あなた ${save.totals.p} 文・CPU ${save.totals.c} 文）</p>` : ''}`,
+    (save ? [{ label: '続きから', value: 'resume' }] : []).concat([
+      { label: 'CPUと対戦', value: 'cpu', alt: !!save },
+      { label: 'オンライン対戦', value: 'online', alt: true },
+    ])
   );
-  if (rounds === 'resume') {
+  if (choice === 'resume') {
     Object.assign(S, { rounds: save.rounds, round: save.round, totals: save.totals, oya: save.oya });
-  } else {
-    clearSave();
-    S.rounds = rounds;
+    return startRound();
   }
+  if (choice === 'online') return onlineMenu();
+  const rounds = await modal('<h2>CPUと対戦</h2><p>何か月で遊びますか？</p>', [
+    { label: '3か月', value: 3, alt: true }, { label: '6か月', value: 6, alt: true }, { label: '12か月', value: 12 },
+    { label: '戻る', value: 'back', alt: true },
+  ]);
+  if (rounds === 'back' || rounds === undefined) return showTitle();
+  clearSave();
+  S.rounds = rounds;
   startRound();
+}
+
+async function onlineMenu() {
+  const v = await modal(
+    `<h2>オンライン対戦</h2>
+     <p>友だちと1対1で対戦します。</p>
+     <p style="font-size:14px">片方が「部屋を作る」で部屋番号を出し、もう片方が「部屋に入る」でその番号を入力してください。招待リンクを送るだけでもOKです。</p>`,
+    [{ label: '部屋を作る', value: 'host' }, { label: '部屋に入る', value: 'join' }, { label: '戻る', value: 'back', alt: true }]
+  );
+  if (v === 'host') return hostFlow();
+  if (v === 'join') return joinFlow();
+  showTitle();
 }
 
 /* ---------- app (PWA) ---------- */
@@ -722,7 +1139,7 @@ $('install-btn').onclick = async () => {
     installPrompt = null;
     return;
   }
-  if (!$('overlay').classList.contains('hidden')) return;
+  if (modalOpen()) return;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   modal(
     `<h2>アプリとして追加</h2>
@@ -730,7 +1147,7 @@ $('install-btn').onclick = async () => {
      ${ios
        ? '<p><b>iPhone / iPad（Safari）</b></p><p>① 画面下の共有ボタンをタップ<br>② 「<b>ホーム画面に追加</b>」を選ぶ<br>③ 右上の「追加」をタップ</p>'
        : '<p><b>Android（Chrome）</b></p><p>右上の <b>⋮</b> メニュー →「<b>アプリをインストール</b>」または「<b>ホーム画面に追加</b>」</p><p><b>パソコン（Chrome / Edge）</b></p><p>アドレスバー右側のインストールアイコンをクリック</p>'}
-     <p>ホーム画面のアイコンから全画面で起動でき、オフラインでも遊べます。</p>
+     <p>ホーム画面のアイコンから全画面で起動できます。CPU戦はオフラインでも遊べます。</p>
      </div>`,
     [{ label: '閉じる', value: true }]
   );
@@ -738,5 +1155,13 @@ $('install-btn').onclick = async () => {
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
+window.addEventListener('beforeunload', () => { if (NET.conn) NET.send({ t: 'bye' }); });
 
-showTitle();
+/* ---------- start ---------- */
+const roomParam = new URLSearchParams(location.search).get('room');
+if (roomParam) {
+  resetBoard();
+  joinFlow(roomParam);
+} else {
+  showTitle();
+}

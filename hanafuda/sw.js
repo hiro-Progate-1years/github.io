@@ -1,12 +1,13 @@
 // 花札こいこい — オフライン用 Service Worker
 // ファイルを更新したら VERSION を上げると、次回起動時に新しい版へ切り替わります。
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'hanafuda-' + VERSION;
 const FILES = [
   './',
   './index.html',
   './style.css',
   './game.js',
+  './vendor/peerjs.min.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
