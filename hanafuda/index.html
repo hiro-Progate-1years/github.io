@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>花札こいこい</title>
+  <meta name="description" content="CPUと対戦する花札こいこい。オフラインでも遊べます。">
+  <meta name="theme-color" content="#143826">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="花札">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <h1>花札 <span>こいこい</span></h1>
+      <div class="info">
+        <span id="round-info"></span>
+        <button id="sound-btn" class="small-btn icon-btn" aria-label="効果音">🔊</button>
+        <button id="install-btn" class="small-btn">アプリ化</button>
+        <button id="rules-btn" class="small-btn">役一覧</button>
+      </div>
+    </header>
+
+    <section class="side cpu-side">
+      <div class="side-head">
+        <span class="who"><span id="opp-name">CPU</span> <span class="oya-mark" id="cpu-oya">親</span></span>
+        <span class="score">合計 <b id="cpu-total">0</b> 文</span>
+        <span class="koi-mark" id="cpu-koi"></span>
+      </div>
+      <div class="hand cpu-hand" id="cpu-hand"></div>
+      <div class="captured" id="cpu-cap"></div>
+      <div class="yaku-line" id="cpu-yaku"></div>
+    </section>
+
+    <section class="table">
+      <div class="deck-area">
+        <div class="deck" id="deck"><div class="card back"></div><span id="deck-count"></span></div>
+        <div class="drawn" id="drawn"></div>
+      </div>
+      <div class="field" id="field"></div>
+    </section>
+
+    <div class="message" id="message"></div>
+
+    <section class="side player-side">
+      <div class="yaku-line" id="p-yaku"></div>
+      <div class="captured" id="p-cap"></div>
+      <div class="hand player-hand" id="p-hand"></div>
+      <div class="side-head">
+        <span class="who">あなた <span class="oya-mark" id="p-oya">親</span></span>
+        <span class="score">合計 <b id="p-total">0</b> 文</span>
+        <span class="koi-mark" id="p-koi"></span>
+      </div>
+    </section>
+  </div>
+
+  <div class="overlay hidden" id="overlay">
+    <div class="modal" id="modal"></div>
+  </div>
+
+  <script src="fx.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
