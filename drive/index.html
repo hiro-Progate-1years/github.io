@@ -111,10 +111,10 @@ button.primary:active{transform:translateY(2px);box-shadow:0 1px 0 #c57f00}
 .sqtext{font-size:9px;font-weight:900;fill:#fff;pointer-events:none}
 .hl{fill:rgba(255,215,64,.35);stroke:#ffb300;stroke-width:4;cursor:pointer;animation:pulse 1s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes pulse{0%,100%{transform:scale(.85)}50%{transform:scale(1.1)}}
-.destRing{fill:none;stroke:#ff3d6e;stroke-width:4;stroke-dasharray:6 5;animation:spinring 6s linear infinite;transform-box:fill-box;transform-origin:center}
+.destRing{fill:none;stroke:#ff3d6e;stroke-width:4;stroke-dasharray:6 5;transform-box:fill-box;transform-origin:center}
 @keyframes spinring{to{transform:rotate(360deg)}}
 .tok{transition:transform .16s linear}
-.bob{animation:bob .3s ease-in-out infinite}
+.moving .bob{animation:bob .3s ease-in-out infinite}
 @keyframes bob{50%{transform:translateY(-2px)}}
 
 /* モーダル */
@@ -238,7 +238,9 @@ button.primary:active{transform:translateY(2px);box-shadow:0 1px 0 #c57f00}
 .tc-big{font-size:clamp(64px,20vw,130px);font-weight:900;color:#fff;-webkit-text-stroke:7px #c2410c;paint-order:stroke fill;animation:ar-drop .8s cubic-bezier(.2,1.5,.4,1) both;letter-spacing:.04em}
 .fx-tc-year .tc-big{-webkit-text-stroke-color:#c43d84}
 .tc-sub{font-size:clamp(16px,5vw,24px);font-weight:900;color:#263445;margin-top:8px;animation:ar-pop .4s .5s both}
-#season{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+#season{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1;contain:strict}
+#season span{will-change:transform}
+#mapWrap{contain:layout paint}
 #season span{position:absolute;top:-40px;animation:sFall linear infinite;opacity:.9;text-shadow:0 1px 2px rgba(0,0,0,.15)}
 #season.rain span{width:2px;height:22px;background:rgba(255,255,255,.7);border-radius:2px;animation-name:sRain}
 #season.snow span{color:#fff;text-shadow:0 0 4px rgba(120,150,200,.8)}
@@ -852,7 +854,7 @@ function buildMap(){
   // 雲
   const cg=el('g',{opacity:.85},svg);
   [[133.6,37.6],[142.8,36.2],[138.5,40.8],[131.2,35.6],[136.5,31.6],[145.0,41.0],[128.6,30.6]].forEach(([lo,la],k)=>{const [x,y]=projRaw(lo,la);
-    const g=el('g',{class:'cloud',style:`animation-delay:${-k*9}s;animation-duration:${50+k*7}s`},cg);
+    const g=el('g',{},cg);
     [[0,0,34],[30,-8,28],[58,2,30],[24,12,26]].forEach(([dx,dy,r])=>el('circle',{cx:x+dx,cy:y+dy,r,fill:'#fff'},g))});
   // 南西諸島の差し込み枠
   const [fx1,fy1]=projRaw(133.4,32.75), [fx2,fy2]=projRaw(137.3,29.3);
@@ -969,7 +971,10 @@ function renderTokens(){
     ghostEl.style.display=''; layerTok.appendChild(ghostEl);
   }else ghostEl.style.display='none';
 }
+let ownKey='';
 function renderOwners(){
+  const key=JSON.stringify([G.owner,G.players.map(p=>[p.home,p.houseTier])]);
+  if(key===ownKey&&layerOwn.childNodes.length) return; ownKey=key;
   layerOwn.innerHTML='';
   G.players.forEach((p,j)=>{if(p.home==null)return;const n=NODES[p.home];const ox=n.x-26-j*7, oy=n.y-30;
     if(p.houseTier){const t=HOME_TIERS[p.houseTier], z=p.houseTier>=3?46:38;const u=el('use',{href:'#art-'+t.art,x:ox-z/2-8,y:oy-z*.5,width:z,height:z,color:p.color},layerOwn);const tt=el('title',{},u);tt.textContent=`${p.name}社長の${t.name}`}
@@ -985,7 +990,11 @@ function renderOwners(){
     });
   });
 }
+let destKey='';
 function renderDest(){
+  const p0=G.players[G.turn];
+  const key=JSON.stringify([G.dest,G.closed,p0&&p0.human?p0.jobs.map(j=>j.to):0]);
+  if(key===destKey&&layerDest.childNodes.length) return; destKey=key;
   layerDest.innerHTML='';
   if(G.dest==null) return;
   const n=NODES[G.dest];
@@ -1138,14 +1147,21 @@ function placeDecor(){
 /* カメラ */
 const cam={x:1240,y:1380,z:1}, camT={x:1240,y:1380,z:1};
 function applyCam(){
+  camW=svg.clientWidth;camH=svg.clientHeight;camLast='';
   const w=svg.clientWidth/cam.z, h=svg.clientHeight/cam.z;
   if(!w||!h) return;
   svg.setAttribute('viewBox',`${cam.x-w/2} ${cam.y-h/2} ${w} ${h}`);
 }
+let camLast='', camW=0, camH=0;
+window.addEventListener('resize',()=>{camW=camH=0});
 (function camLoop(){
-  const k=.15;
-  cam.x+=(camT.x-cam.x)*k; cam.y+=(camT.y-cam.y)*k; cam.z+=(camT.z-cam.z)*k;
-  applyCam(); requestAnimationFrame(camLoop);
+  const k=.18, dx=camT.x-cam.x, dy=camT.y-cam.y, dz=camT.z-cam.z;
+  if(Math.abs(dx)<.3&&Math.abs(dy)<.3&&Math.abs(dz)<.002){cam.x=camT.x;cam.y=camT.y;cam.z=camT.z}
+  else{cam.x+=dx*k;cam.y+=dy*k;cam.z+=dz*k}
+  if(!camW){camW=svg.clientWidth;camH=svg.clientHeight}
+  if(camW){const w=camW/cam.z,h=camH/cam.z,vb=`${(cam.x-w/2).toFixed(1)} ${(cam.y-h/2).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`;
+    if(vb!==camLast){camLast=vb;svg.setAttribute('viewBox',vb)}}
+  requestAnimationFrame(camLoop);
 })();
 function focusNode(node){const n=NODES[node];camT.x=n.x;camT.y=n.y}
 function setZoom(z){camT.z=Math.min(2.6,Math.max(.12,z))}
@@ -1236,7 +1252,7 @@ function renderSeason(){
   const kind=m===4?['🌸','spring']:m===6?['','rain']:(m===7||m===8)?['✨','fire']:(m===10||m===11)?['🍁','autumn']:(m===12||m===1||m===2)?['❄','snow']:null;
   box.className=kind?kind[1]:''; box.innerHTML='';
   if(!kind) return;
-  const n=kind[1]==='rain'?40:kind[1]==='fire'?14:18;
+  const n=kind[1]==='rain'?22:kind[1]==='fire'?10:11;
   box.innerHTML=[...Array(n)].map(()=>{const left=Math.random()*100, dur=kind[1]==='rain'?(.8+Math.random()*.5):(7+Math.random()*7), del=-Math.random()*dur;
     const ch=kind[1]==='autumn'?pick(['🍁','🍂']):kind[0];
     const pos=kind[1]==='fire'?`top:${20+Math.random()*70}%;`:'';
@@ -1380,7 +1396,7 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('but
 function newGame(setup,years,speed,opts={}){
   const start=CITY_BY_NAME['東京'];
   G={year:1,month:4,turn:0,years,speed,
-    players:setup.map(s=>({name:s.name,color:s.color,human:s.human,pos:start,money:10000,cards:['turbo',...((PACKS[s.pack]||PACKS.none).cards)],skip:0,wrap:s.wrap||'none',char:s.char||'normal',car:'kei',fuel:CARS.kei.tank,jobs:[],pax:[],house:0,married:false})),
+    players:setup.map(s=>({name:s.name,color:s.color,human:s.human,pos:start,home:s.home&&CITY_BY_NAME[s.home]!=null?CITY_BY_NAME[s.home]:null,money:10000,cards:['turbo',...((PACKS[s.pack]||PACKS.none).cards)],skip:0,wrap:s.wrap||'none',char:s.char||'normal',car:'kei',fuel:CARS.kei.tank,jobs:[],pax:[],house:0,married:false})),
     owner:{},pm:{},closed:{},fx:{},cpuLv:opts.cpuLv||0,ghostLv:opts.ghostLv||0,ghostSkin:PROF.ghost||'default',ghost:{holder:-1,level:1,months:0},dest:null,destDist:0,log:[],started:false};
 }
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(G))}catch(e){}}
@@ -1391,7 +1407,7 @@ async function startGame(){
   if(!G.started&&G.cpuLv===2) G.players.forEach(p=>{if(!p.human)p.cards.push('nitro','just')});
   $('#title').hidden=true; $('#game').hidden=false;
   G.pm=G.pm||{};G.su=G.su||{};G.closed=G.closed||{};G.fx=G.fx||{};applyPrices();assignHomes();
-  buildMap(); seasonMonth=null; buildTokens();
+  buildMap(); seasonMonth=null; ownKey=destKey=''; buildTokens();
   setZoom(PLAY_Z());
   focusNode(G.players[G.turn].pos); cam.x=camT.x; cam.y=camT.y;
   renderAll(); renderLog(); applyCam();
@@ -1899,7 +1915,7 @@ function cpuPickEnd(i,ends){
 }
 async function animateMove(i,path){
   const p=G.players[i];
-  tokEls[i].querySelector('g').classList.add('bob');
+  tokEls[i].classList.add('moving');
   let passed=false;
   for(const n of path){
     p.pos=n; renderTokens(); focusNode(n); sfx('step');
@@ -1910,6 +1926,7 @@ async function animateMove(i,path){
       if(j>=0){passed=true;G.ghost.holder=j;renderAll();await say(`🚗💨 ${esc(p.name)} が ${esc(G.players[j].name)} を追いこした！<br>👻 ブスブスが ${esc(G.players[j].name)} に乗りうつった！`)}
     }
   }
+  tokEls[i].classList.remove('moving');
   renderAll();
 }
 
@@ -2641,12 +2658,15 @@ const IS_WEBAPP_HOST=/^https?:$/.test(location.protocol)&&!/claude|localhost-art
   const subs=(only)=>{for(let k=0;k<4;k++){if(only!=null&&k!==only)continue;const t=$('#pt'+k).value, el2=$('#ps'+k);
     const prev={};el2.querySelectorAll('select').forEach(x=>prev[x.id]=x.value);
     const opt=(cat,obj,id,lab)=>`<select id="${id}${k}" title="${lab}">${Object.keys(obj).filter(x=>owns(cat,x)).map(x=>`<option value="${x}">${lab}：${obj[x].name}</option>`).join('')}</select>`;
-    el2.innerHTML=t==='human'?opt('wrap',WRAPS,'pw','ラッピング')+opt('pack',PACKS,'pp','持ち込み'):t==='cpu'?opt('cpu',CPUCHARS,'pc','キャラ')+opt('wrap',WRAPS,'pw','ラッピング'):'';
+    const homeSel=`<select id="ph${k}" title="地元"><option value="">地元：おまかせ</option>${Object.entries(REGIONS).map(([r,cs])=>`<optgroup label="${r}">${cs.filter(c=>c!=='東京').map(c=>`<option value="${c}">地元：${c}</option>`).join('')}</optgroup>`).join('')}</select>`;
+    el2.innerHTML=t==='human'?homeSel+opt('wrap',WRAPS,'pw','ラッピング')+opt('pack',PACKS,'pp','持ち込み'):t==='cpu'?opt('cpu',CPUCHARS,'pc','キャラ')+homeSel+opt('wrap',WRAPS,'pw','ラッピング'):'';
     el2.querySelectorAll('select').forEach(x=>{if(prev[x.id]&&[...x.options].some(o=>o.value===prev[x.id]))x.value=prev[x.id]})}};
   for(let k=0;k<4;k++) $('#pt'+k).onchange=()=>subs(k);
   subs();
   const ptl=()=>{$('#ptLabel').textContent=`（${PROF.points}pt）`};ptl();
   $('#shopBtn').onclick=async()=>{await openShop();ptl();subs()};
+  if(PROF.home&&$('#ph0'))$('#ph0').value=PROF.home;
+  document.addEventListener('change',e=>{if(e.target&&e.target.id==='ph0'){PROF.home=e.target.value;saveProf()}});
   $('#msgSpeed').value=PROF.msg||'normal'; $('#msgSpeed').onchange=()=>{PROF.msg=$('#msgSpeed').value;saveProf()};
   const sv=loadSave();
   if(sv && sv.started){$('#resumeBtn').hidden=false;$('#resumeBtn').textContent=`つづきから（${sv.year}年目 ${sv.month}月）`}
@@ -2654,7 +2674,7 @@ const IS_WEBAPP_HOST=/^https?:$/.test(location.protocol)&&!/claude|localhost-art
     audioInit();sfx('engine');bgmStart();
     const setup=[];
     for(let k=0;k<4;k++){const t=$('#pt'+k).value;if(t==='none')continue;const v=id=>{const e=$('#'+id+k);return e?e.value:undefined};
-      setup.push({name:$('#pn'+k).value.trim()||PNAMES[k],color:COLORS[k],human:t==='human',wrap:v('pw'),pack:t==='human'?v('pp'):undefined,char:t==='cpu'?v('pc'):undefined})}
+      setup.push({name:$('#pn'+k).value.trim()||PNAMES[k],color:COLORS[k],human:t==='human',home:v('ph')||undefined,wrap:v('pw'),pack:t==='human'?v('pp'):undefined,char:t==='cpu'?v('pc'):undefined})}
     newGame(setup,+$('#years').value,+$('#speed').value,{cpuLv:+$('#cpuLv').value,ghostLv:+$('#ghostLv').value});
     save(); startGame();
   };
