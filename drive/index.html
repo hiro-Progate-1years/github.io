@@ -48,6 +48,7 @@ button.primary:active{transform:translateY(2px);box-shadow:0 1px 0 #c57f00}
 .rules b{color:var(--ink)}
 #title .go{width:100%;font-size:20px;padding:14px;margin-top:10px}
 #title .trow{display:flex;gap:8px}
+.yrs{display:flex;align-items:center;gap:6px}.yrs input{width:70px;padding:8px;border:2px solid #e2e6ea;border-radius:10px;font:inherit;font-weight:800;text-align:center}.yrs button{width:40px;height:40px;padding:0;font-size:20px}
 #title .trow .go{font-size:17px}
 #title .go small{font-size:13px;color:#b36b00}
 .psub{display:flex;gap:6px;margin:-2px 0 10px 24px;flex-wrap:wrap}
@@ -343,7 +344,7 @@ button:active{transform:translateY(2px)}
     <div class="road"><span class="tc">🚗</span></div>
     <div id="setup"></div>
     <div class="opt"><label>プレイ年数</label>
-      <select id="years"><option value="1">1年（お試し）</option><option value="3" selected>3年</option><option value="5">5年</option><option value="10">10年</option><option value="20">20年</option><option value="30">30年</option><option value="50">50年</option><option value="99">99年</option><option value="100">100年</option></select></div>
+      <span class="yrs"><button type="button" id="yMinus">－</button><input id="years" type="number" min="1" max="100" step="1" value="3" inputmode="numeric"><span>年</span><button type="button" id="yPlus">＋</button></span></div>
     <div class="opt"><label>CPUの強さ</label>
       <select id="cpuLv"><option value="-1">弱い</option><option value="0" selected>ふつう</option><option value="1">つよい</option><option value="2">鬼</option></select></div>
     <div class="opt"><label>ブスブス</label>
@@ -2802,6 +2803,10 @@ const IS_WEBAPP_HOST=/^https?:$/.test(location.protocol)&&!/claude|localhost-art
   $('#shopBtn').onclick=async()=>{await openShop();ptl();subs()};
   if(PROF.home&&$('#ph0'))$('#ph0').value=PROF.home;
   document.addEventListener('change',e=>{if(e.target&&e.target.id==='ph0'){PROF.home=e.target.value;saveProf()}});
+  {const y=$('#years'),set=v=>{y.value=Math.min(100,Math.max(1,Math.round(+v||3)))};
+   let t=null;const hold=(d)=>{set(+y.value+d);t=setTimeout(function r(){set(+y.value+d);t=setTimeout(r,60)},400)};const stop=()=>clearTimeout(t);
+   [['#yMinus',-1],['#yPlus',1]].forEach(([id,d])=>{const b=$(id);b.onpointerdown=e=>{e.preventDefault();hold(d)};b.onpointerup=b.onpointerleave=b.onpointercancel=stop});
+   y.onchange=()=>set(y.value)}
   $('#msgSpeed').value=PROF.msg||'normal'; $('#msgSpeed').onchange=()=>{PROF.msg=$('#msgSpeed').value;saveProf()};
   const sv=loadSave();
   if(sv && sv.started){$('#resumeBtn').hidden=false;$('#resumeBtn').textContent=`つづきから（${sv.year}年目 ${sv.month}月）`}
@@ -2810,7 +2815,7 @@ const IS_WEBAPP_HOST=/^https?:$/.test(location.protocol)&&!/claude|localhost-art
     const setup=[];
     for(let k=0;k<4;k++){const t=$('#pt'+k).value;if(t==='none')continue;const v=id=>{const e=$('#'+id+k);return e?e.value:undefined};
       setup.push({name:$('#pn'+k).value.trim()||PNAMES[k],color:COLORS[k],human:t==='human',car:t==='human'&&v('pv')?v('pv'):undefined,home:v('ph')||undefined,wrap:v('pw'),pack:t==='human'?v('pp'):undefined,char:t==='cpu'?v('pc'):undefined})}
-    newGame(setup,+$('#years').value,+$('#speed').value,{cpuLv:+$('#cpuLv').value,ghostLv:+$('#ghostLv').value});
+    newGame(setup,Math.min(100,Math.max(1,Math.round(+$('#years').value||3))),+$('#speed').value,{cpuLv:+$('#cpuLv').value,ghostLv:+$('#ghostLv').value});
     save(); startGame();
   };
   $('#resumeBtn').onclick=()=>{audioInit();sfx('engine');bgmStart();G=loadSave();if(!G)return;G.quit=false;startGame()};
