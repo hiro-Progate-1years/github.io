@@ -604,6 +604,7 @@ async function endRound(winner) {
   render();
   html += `<p>あなた ${S.totals.p} 文　－　CPU ${S.totals.c} 文</p>`;
   const last = S.round >= S.rounds;
+  if (last) clearSave(); else saveGame();
   await modal(html, [{ label: last ? '結果を見る' : '次の月へ', value: true }]);
   if (last) return gameOver();
   startRound();
@@ -661,6 +662,24 @@ $('rules-btn').onclick = () => {
   modal(rulesHTML(), [{ label: '閉じる', value: true }]);
 };
 
+/* ---------- save / resume (月の区切りごとに保存) ---------- */
+const SAVE_KEY = 'hanafuda-koikoi-save';
+function saveGame() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ rounds: S.rounds, round: S.round, totals: S.totals, oya: S.oya }));
+  } catch (e) { /* storage unavailable */ }
+}
+function loadSave() {
+  try {
+    const d = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (d && d.round < d.rounds && d.totals) return d;
+  } catch (e) { /* ignore */ }
+  return null;
+}
+function clearSave() {
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
+}
+
 async function showTitle() {
   S.round = 0;
   S.totals = { p: 0, c: 0 };
@@ -669,14 +688,55 @@ async function showTitle() {
   S.deck = []; S.field = []; S.hand = { p: [], c: [] }; S.cap = { p: [], c: [] };
   render();
   msg('');
+  const save = loadSave();
   const rounds = await modal(
     `<h2>花札 こいこい</h2>
      <div class="cards-row">${[0, 8, 28, 40, 44].map((i) => cardHTML(CARDS[i])).join('')}</div>
-     <p>CPUと「こいこい」で勝負！<br>何か月で遊びますか？</p>`,
-    [{ label: '3か月', value: 3, alt: true }, { label: '6か月', value: 6, alt: true }, { label: '12か月', value: 12 }]
+     <p>CPUと「こいこい」で勝負！<br>何か月で遊びますか？</p>
+     ${save ? `<p style="font-size:14px">前回の続き：${save.round + 1}月目 / ${save.rounds}（あなた ${save.totals.p} 文・CPU ${save.totals.c} 文）</p>` : ''}`,
+    (save ? [{ label: '続きから', value: 'resume' }] : []).concat(
+      [{ label: '3か月', value: 3, alt: true }, { label: '6か月', value: 6, alt: true }, { label: '12か月', value: 12, alt: !!save }])
   );
-  S.rounds = rounds;
+  if (rounds === 'resume') {
+    Object.assign(S, { rounds: save.rounds, round: save.round, totals: save.totals, oya: save.oya });
+  } else {
+    clearSave();
+    S.rounds = rounds;
+  }
   startRound();
+}
+
+/* ---------- app (PWA) ---------- */
+let installPrompt = null;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+});
+window.addEventListener('appinstalled', () => { $('install-btn').hidden = true; });
+if (isStandalone()) $('install-btn').hidden = true;
+$('install-btn').onclick = async () => {
+  if (installPrompt) {
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    return;
+  }
+  if (!$('overlay').classList.contains('hidden')) return;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  modal(
+    `<h2>アプリとして追加</h2>
+     <div class="rules">
+     ${ios
+       ? '<p><b>iPhone / iPad（Safari）</b></p><p>① 画面下の共有ボタンをタップ<br>② 「<b>ホーム画面に追加</b>」を選ぶ<br>③ 右上の「追加」をタップ</p>'
+       : '<p><b>Android（Chrome）</b></p><p>右上の <b>⋮</b> メニュー →「<b>アプリをインストール</b>」または「<b>ホーム画面に追加</b>」</p><p><b>パソコン（Chrome / Edge）</b></p><p>アドレスバー右側のインストールアイコンをクリック</p>'}
+     <p>ホーム画面のアイコンから全画面で起動でき、オフラインでも遊べます。</p>
+     </div>`,
+    [{ label: '閉じる', value: true }]
+  );
+};
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
 
 showTitle();
