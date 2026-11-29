@@ -649,7 +649,7 @@ const CARS = {
   truck: {name:'トラック',dice:1,tank:36,cargo:5,seats:3,price:16000,desc:'配達のプロ：荷物5つ・配達報酬1.5倍'},
   sports:{name:'スポーツカー',dice:2,tank:20,cargo:1,seats:2,price:35000,desc:'サイコロ+1個（いつも2個ふれる）！ ただしタンクが小さい'},
   ev:    {name:'電気自動車',dice:1,tank:99,cargo:2,seats:5,price:22000,ev:true,dieMax:4,desc:'ガソリン不要！ ガス欠の心配ゼロ。ただしパワー控えめで、サイコロの目は最大4まで'},
-  cheat: {name:'👑 オーナー特別車',dice:3,tank:99,cargo:8,seats:8,price:0,ev:true,secret:true,desc:'サイコロ3個・ガソリン不要・荷物8・8人乗り・赤マス半額・雪に強い・ブスブスのいたずら無効'},
+  cheat: {name:'👑 オーナー特別車',dice:3,tank:99,cargo:8,seats:8,price:0,ev:true,secret:true,desc:'ふる前にサイコロの数を1〜5個から選べる（標準3個）・ガソリン不要・荷物8・8人乗り・赤マス半額・雪に強い・ブスブスのいたずら無効'},
 };
 const DEALERS = ['札幌','仙台','郡山','東京','名古屋','大阪','広島','福岡','鹿児島','那覇'];
 const FUEL_PRICE = 25;   // 1Lあたり(万円) ×年数補正
@@ -2238,7 +2238,10 @@ function humanAction(i){
       renderHUD();
       const bar=setActions(`<button class="primary big" id="aRoll">🎲 サイコロをふる${baseDice(i)>1?'（'+baseDice(i)+'個）':''}</button>
         <button id="aCard">🃏 カード（${p.cards.length}）</button><button id="aProp">📋 持ち物</button><button id="aCar">🚙 車</button>`);
-      bar.querySelector('#aRoll').onclick=()=>{setActions('');resolve({dice:baseDice(i)})};
+      bar.querySelector('#aRoll').onclick=async()=>{
+        if(p.car==='cheat'){const n=await modal({title:'👑 サイコロを何個ふる？',html:'<p style="text-align:center">オーナー特別車の特権！ ふるサイコロの数を選んでね</p>',
+          buttons:[{label:'もどる',value:0},...[1,2,3,4,5].map(v=>({label:'🎲×'+v,value:v,cls:'primary'}))]});if(!n)return;setActions('');resolve({dice:n});return}
+        setActions('');resolve({dice:baseDice(i)})};
       bar.querySelector('#aCard').onclick=async()=>{
         const r=await cardMenu(i);
         if(r){setActions('');resolve(r)}else draw();
