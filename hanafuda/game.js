@@ -261,6 +261,7 @@ const S = {
   cap: { p: [], c: [] },
   koi: { p: 0, c: 0 },
   last: { p: 0, c: 0 },
+  lastYaku: { p: [], c: [] },
   wait: null,          // { who, kind: 'select' | 'drawPick' } — whose input the engine is waiting for
   pickResolver: null,
   drawn: null,
@@ -327,6 +328,8 @@ function yakuLine(cards) {
 }
 
 function renderView(view) {
+  const prevView = V;
+  FX.snapshot();
   V = view;
   const C = (list) => list.map((i) => CARDS[i]);
   const field = C(view.field);
@@ -377,6 +380,7 @@ function renderView(view) {
   $('p-yaku').textContent = yakuLine(C(view.me.cap));
   $('cpu-yaku').textContent = yakuLine(C(view.opp.cap));
   $('message').innerHTML = UI.hint || view.msg || '';
+  FX.afterRender(view, prevView);
 }
 
 // Engine-side render: draw our own seat, and push the guest's view over the network.
@@ -395,16 +399,11 @@ function hint(t) {
   $('message').innerHTML = t || (V && V.msg) || '';
 }
 
-function cutin(text) {
-  const d = document.createElement('div');
-  d.className = 'cutin';
-  d.textContent = text;
-  document.body.appendChild(d);
-  setTimeout(() => d.remove(), 1300);
-}
-function cutinAll(text) {
-  cutin(text);
-  if (MODE === 'host') NET.send({ t: 'cutin', text });
+// Play an effect on every screen. d.who is an engine seat ('p' / 'c').
+function fxAll(d) {
+  d.oppName = oppName();
+  FX.play(d, d.who === 'p');
+  if (MODE === 'host') NET.send({ t: 'fx', d });
 }
 
 /* ---------- modal ---------- */
@@ -490,6 +489,13 @@ async function afterTurn(w) {
   const score = yakuTotal(y);
   if (score > S.last[w]) {
     S.last[w] = score;
+    // 新しくできた役（または点が伸びた役）をカットインで見せる
+    const before = S.lastYaku[w];
+    const fresh = y.filter(([n, p]) => !before.some(([bn, bp]) => bn === n && bp >= p));
+    S.lastYaku[w] = y;
+    const cardIds = [...new Set(fresh.flatMap(([n]) => yakuCardIds(n, S.cap[w])))].slice(0, 12);
+    fxAll({ k: 'yaku', who: w, names: fresh.map(([n, p]) => `${n} ${p}文`), cards: cardIds, score });
+    await sleep(2100);
     const canKoi = S.hand[w].length > 0;
     let koi = false;
     if (!canKoi) {
@@ -507,10 +513,12 @@ async function afterTurn(w) {
     }
     if (koi) {
       S.koi[w]++;
-      cutinAll('こいこい！');
+      fxAll({ k: 'koi', who: w });
       say((v) => `${nameFor(v, w)}が「こいこい」！`);
       await sleep(1300);
     } else {
+      fxAll({ k: 'shobu', who: w });
+      await sleep(1200);
       return endRound(w);
     }
   }
@@ -667,6 +675,7 @@ async function startRound() {
   S.cap = { p: [], c: [] };
   S.koi = { p: 0, c: 0 };
   S.last = { p: 0, c: 0 };
+  S.lastYaku = { p: [], c: [] };
   S.wait = null;
   S.drawn = null;
   deal();
@@ -703,6 +712,7 @@ async function endRound(winner) {
   }
   const prevOya = S.oya;
   if (winner) S.oya = winner;
+  if (winner) fxAll({ k: 'win', who: winner });
   say(() => '');
   const last = S.round >= S.rounds;
   if (MODE === 'cpu') { if (last) clearSave(); else saveGame(); }
@@ -723,6 +733,7 @@ async function endRound(winner) {
 }
 
 async function gameOver() {
+  if (S.totals.p !== S.totals.c) fxAll({ k: 'gamewin', who: S.totals.p > S.totals.c ? 'p' : 'c' });
   const htmlFor = (v) => {
     const me = S.totals[v], op = S.totals[other(v)];
     const title = me > op ? 'あなたの勝ち！' : me < op ? `${oppName()}の勝ち…` : '引き分け';
@@ -897,8 +908,8 @@ function onNetData(d) {
     case 'view':
       renderView(d.v);
       break;
-    case 'cutin':
-      cutin(d.text);
+    case 'fx':
+      FX.play(d.d, d.d.who === 'c');
       break;
     case 'koi-ask':
       modal(d.html, KOI_BUTTONS).then((v) => answer(d.q, !!v));
@@ -1122,6 +1133,14 @@ async function onlineMenu() {
   if (v === 'join') return joinFlow();
   showTitle();
 }
+
+/* ---------- sound toggle ---------- */
+function updateSoundBtn() {
+  $('sound-btn').textContent = Sound.muted ? '🔇' : '🔊';
+  $('sound-btn').title = Sound.muted ? '効果音オフ' : '効果音オン';
+}
+$('sound-btn').onclick = () => { Sound.toggle(); updateSoundBtn(); };
+updateSoundBtn();
 
 /* ---------- app (PWA) ---------- */
 let installPrompt = null;
