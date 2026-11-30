@@ -2,7 +2,7 @@
 
 :root {
   --cw: 58px;            /* card width */
-  --ch: calc(var(--cw) * 1.6);
+  --ch: calc(var(--cw) * 1.25);
   --capw: 34px;          /* captured card width */
   --felt: #1d4d34;
   --felt-dark: #143826;
@@ -111,7 +111,7 @@ button {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 14px;
-  min-height: calc(var(--capw) * 1.6 + 4px);
+  min-height: calc(var(--capw) * 1.25 + 4px);
   background: rgba(0, 0, 0, .18);
   border-radius: 6px;
   padding: 4px 8px;
@@ -184,7 +184,8 @@ button {
 /* ---------- cards ---------- */
 .card {
   width: var(--cw);
-  aspect-ratio: 60 / 96;
+  aspect-ratio: 4 / 5;
+  container-type: inline-size;
   border-radius: 5px;
   background: #7a1212;
   padding: 2px;
@@ -193,7 +194,42 @@ button {
   transition: transform .18s ease, box-shadow .18s ease;
   user-select: none;
 }
-.card svg { display: block; width: 100%; height: 100%; border-radius: 3px; }
+.card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 3px;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.badge-hikari {
+  position: absolute;
+  top: 6%; left: 6%;
+  width: 26cqw; height: 26cqw;
+  border-radius: 50%;
+  background: #c8232c;
+  border: 1px solid #fff;
+  color: #fff;
+  font-size: 16cqw;
+  font-weight: bold;
+  line-height: 24cqw;
+  text-align: center;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .5);
+}
+.badge-month {
+  position: absolute;
+  right: 6%; bottom: 5%;
+  padding: 0 4cqw;
+  border-radius: 3px;
+  background: rgba(255, 250, 240, .88);
+  color: #3b2412;
+  font-size: 15cqw;
+  font-weight: bold;
+  line-height: 1.35;
+}
+.cap-group .badge-month, .cards-row .badge-month, .fx-cards .badge-month { display: none; }
+.cap-group .badge-hikari { display: none; }
 .card.back {
   background:
     repeating-linear-gradient(45deg, #5a0e0e 0 4px, #6e1313 4px 8px);
