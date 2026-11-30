@@ -1,6 +1,6 @@
 // 花札こいこい — オフライン用 Service Worker
 // ファイルを更新したら VERSION を上げると、次回起動時に新しい版へ切り替わります。
-const VERSION = 'v4';
+const VERSION = 'v5';
 const CACHE = 'hanafuda-' + VERSION;
 const FILES = [
   './',

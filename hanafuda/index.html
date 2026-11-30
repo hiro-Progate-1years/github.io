@@ -22,8 +22,9 @@
       <div class="info">
         <span id="round-info"></span>
         <button id="sound-btn" class="small-btn icon-btn" aria-label="効果音">🔊</button>
-        <button id="install-btn" class="small-btn">アプリ化</button>
-        <button id="rules-btn" class="small-btn">役一覧</button>
+        <button id="menu-btn" class="small-btn">メニュー</button>
+        <button id="install-btn" hidden>アプリ化</button>
+        <button id="rules-btn" hidden>役一覧</button>
       </div>
     </header>
 
@@ -32,6 +33,7 @@
         <span class="who"><span id="opp-name">CPU</span> <span class="oya-mark" id="cpu-oya">親</span></span>
         <span class="score">合計 <b id="cpu-total">0</b> 文</span>
         <span class="koi-mark" id="cpu-koi"></span>
+        <span class="bubble" id="cpu-bubble" hidden></span>
       </div>
       <div class="hand cpu-hand" id="cpu-hand"></div>
       <div class="captured" id="cpu-cap"></div>
@@ -47,6 +49,7 @@
     </section>
 
     <div class="message" id="message"></div>
+    <div class="timer" id="timer" hidden><div class="bar"></div><span class="label"></span></div>
 
     <section class="side player-side">
       <div class="yaku-line" id="p-yaku"></div>
@@ -56,10 +59,14 @@
         <span class="who">あなた <span class="oya-mark" id="p-oya">親</span></span>
         <span class="score">合計 <b id="p-total">0</b> 文</span>
         <span class="koi-mark" id="p-koi"></span>
+        <button class="stamp-btn" id="stamp-btn" hidden aria-label="スタンプ">💬</button>
+        <span class="bubble" id="p-bubble" hidden></span>
       </div>
+      <div class="stamp-menu" id="stamp-menu" hidden></div>
     </section>
   </div>
 
+  <div class="zoom" id="zoom" hidden></div>
   <div class="overlay hidden" id="overlay">
     <div class="modal" id="modal"></div>
   </div>

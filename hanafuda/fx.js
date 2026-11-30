@@ -331,7 +331,7 @@ const FX = (() => {
         }
       }
     } else {
-      const placed = view.field.filter((id) => !prevField.has(id));
+      const placed = view.field.filter((id) => id != null && !prevField.has(id));
       if (placed.length && !view.taking.length) {
         Sound.play('slap');
         if (motion) {
@@ -402,6 +402,9 @@ const FX = (() => {
         }
         break;
       }
+      case 'round':
+        banner(`<div class="fx-who">${d.round}月目 / ${d.rounds}</div><div class="fx-big fx-mid">親：${mine ? 'あなた' : name}</div>`, 'round', 1400);
+        break;
       case 'koi':
         Sound.play('koikoi');
         vibrate([40, 60, 40]);
