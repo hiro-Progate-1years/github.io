@@ -67,6 +67,29 @@ function cardHTML(c, cls = '') {
 const preloaded = CARDS.map((c) => { const i = new Image(); i.src = cardImg(c); return i; });
 const backHTML = () => '<div class="card back"></div>';
 
+/* ---------- rules (ルール設定) ---------- */
+const RULE_DEFAULTS = {
+  teshi: true,     // 手四・くっつき（配札で6文）
+  oyaken: false,   // 親権（流れのとき親に6文）
+  hanami: true,    // 花見で一杯・月見で一杯
+  double7: true,   // 7文以上で2倍
+  koiDouble: true, // 相手のこいこい中に上がると2倍
+};
+const RULE_LABELS = {
+  teshi: ['手四・くっつき', '配られた手札に同じ月4枚（手四）か、同じ月2枚×4組（くっつき）で即6文'],
+  oyaken: ['親権', 'どちらも上がれずに札が尽きたら、親に6文'],
+  hanami: ['花見で一杯・月見で一杯', '盃と桜／月の組み合わせを役にする（各5文）'],
+  double7: ['7文以上で2倍', '上がったときの点が7文以上なら2倍'],
+  koiDouble: ['こいこい返しで2倍', '相手がこいこいしている間に上がると2倍'],
+};
+let RULES = loadRules();
+function loadRules() {
+  try { return Object.assign({}, RULE_DEFAULTS, JSON.parse(localStorage.getItem('hanafuda-rules') || '{}')); } catch (e) { return Object.assign({}, RULE_DEFAULTS); }
+}
+function saveRules() {
+  try { localStorage.setItem('hanafuda-rules', JSON.stringify(RULES)); } catch (e) { /* ignore */ }
+}
+
 /* ---------- yaku ---------- */
 function calcYaku(cards) {
   const y = [];
@@ -78,8 +101,8 @@ function calcYaku(cards) {
   else if (H.length === 3 && !rain) y.push(['三光', 5]);
 
   const sake = has('sake');
-  if (sake && has('sakura')) y.push(['花見で一杯', 5]);
-  if (sake && has('moon')) y.push(['月見で一杯', 5]);
+  if (RULES.hanami && sake && has('sakura')) y.push(['花見で一杯', 5]);
+  if (RULES.hanami && sake && has('moon')) y.push(['月見で一杯', 5]);
 
   const T = cards.filter((c) => c.type === 'tane').length;
   if (has('ino') && has('shika') && has('cho')) y.push(['猪鹿蝶', 5 + (T - 3)]);
@@ -97,6 +120,26 @@ function calcYaku(cards) {
   const K = cards.filter((c) => c.type === 'kasu').length + (sake ? 1 : 0);
   if (K >= 10) y.push(['カス', K - 9]);
   return y;
+}
+// あと1枚でできる役（リーチ表示用）
+function nearYaku(cards) {
+  const done = new Set(calcYaku(cards).map(([n]) => n));
+  const has = (k) => cards.some((c) => c.key === k);
+  const cnt = (f) => cards.filter(f).length;
+  const out = [];
+  const lights = cnt((c) => c.type === 'hikari' && !c.rain);
+  if (lights === 2 && !done.has('三光')) out.push('三光');
+  if (RULES.hanami) {
+    if (!done.has('花見で一杯') && (has('sake') !== has('sakura'))) out.push('花見で一杯');
+    if (!done.has('月見で一杯') && (has('sake') !== has('moon'))) out.push('月見で一杯');
+  }
+  if (['ino', 'shika', 'cho'].filter(has).length === 2) out.push('猪鹿蝶');
+  if (cnt((c) => c.tan === 'aka') === 2) out.push('赤短');
+  if (cnt((c) => c.tan === 'ao') === 2) out.push('青短');
+  if (cnt((c) => c.type === 'tane') === 4 && !done.has('猪鹿蝶')) out.push('タネ');
+  if (cnt((c) => c.type === 'tan') === 4 && !done.has('赤短') && !done.has('青短')) out.push('タン');
+  if (cnt((c) => c.type === 'kasu') + (has('sake') ? 1 : 0) === 9) out.push('カス');
+  return out;
 }
 const yakuTotal = (y) => y.reduce((s, [, p]) => s + p, 0);
 const scoreOf = (cards) => yakuTotal(calcYaku(cards));
@@ -121,6 +164,10 @@ const S = {
   last: { p: 0, c: 0 },
   lastYaku: { p: [], c: [] },
   wait: null,          // { who, kind: 'select' | 'drawPick' } — whose input the engine is waiting for
+  over: null,          // { id, on } — a played card lying on top of the field card it captures
+  timer: null,         // online: { who, kind, end, total }
+  timerId: 0,
+  history: [],         // 成績表: { round, oya, winner, pts, names }
   pickResolver: null,
   drawn: null,
   recent: new Set(),
@@ -139,7 +186,10 @@ function shuffle(a) {
   }
   return a;
 }
-const matchesOf = (card) => S.field.filter((f) => f.month === card.month);
+// 場は「位置固定」：取られた札の場所は空き(null)になり、次の札がそこに入る
+const fieldCards = () => S.field.filter(Boolean);
+const matchesOf = (card) => fieldCards().filter((f) => f.month === card.month);
+function trimField() { while (S.field.length && S.field[S.field.length - 1] == null) S.field.pop(); }
 const hasFour = (cards) => {
   const cnt = {};
   return cards.some((c) => (cnt[c.month] = (cnt[c.month] || 0) + 1) === 4);
@@ -156,7 +206,10 @@ function viewFor(v) {
     oppName: MODE === 'cpu' ? 'CPU' : '相手',
     me: { total: S.totals[v], koi: S.koi[v], oya: S.oya === v, hand: ids(S.hand[v].slice().sort(byMonth)), cap: ids(S.cap[v]) },
     opp: { total: S.totals[o], koi: S.koi[o], oya: S.oya === o, handCount: S.hand[o].length, cap: ids(S.cap[o]) },
-    field: ids(S.field),
+    field: S.field.map((c) => (c ? c.id : null)),
+    over: S.over,
+    timer: S.timer ? { mine: S.timer.who === v, kind: S.timer.kind, remain: Math.max(0, S.timer.end - Date.now()), total: S.timer.total } : null,
+    history: historyRows(v),
     deckCount: S.deck.length,
     drawn: S.drawn ? S.drawn.id : null,
     recent: [...S.recent],
@@ -182,7 +235,9 @@ function renderCaptured(el, cards, recent) {
 }
 function yakuLine(cards) {
   const y = calcYaku(cards);
-  return y.length ? y.map(([n, p]) => `${n} ${p}文`).join(' ・ ') + `（計 ${yakuTotal(y)}文）` : '';
+  const done = y.map(([n, p]) => `<span class="chip done">${n} ${p}文</span>`).join('');
+  const near = nearYaku(cards).map((n) => `<span class="chip near">${n} あと1</span>`).join('');
+  return done + (y.length ? `<span class="chip total">計 ${yakuTotal(y)}文</span>` : '') + near;
 }
 
 function renderView(view) {
@@ -190,7 +245,7 @@ function renderView(view) {
   FX.snapshot();
   V = view;
   const C = (list) => list.map((i) => CARDS[i]);
-  const field = C(view.field);
+  const field = view.field.filter((i) => i != null).map((i) => CARDS[i]);
   const hand = C(view.me.hand);
   const recent = new Set(view.recent);
   const taking = new Set(view.taking);
@@ -212,12 +267,25 @@ function renderView(view) {
   const drawn = view.drawn != null ? CARDS[view.drawn] : null;
   const sel = UI.selected != null ? CARDS[UI.selected] : null;
   const target = view.phase === 'drawPick' ? drawn : view.phase === 'select' ? sel : null;
-  $('field').innerHTML = field.map((c) => {
+  const fieldCls = (c) => {
     const cls = [];
     if (target && c.month === target.month) cls.push('match');
     if (recent.has(c.id)) cls.push('recent');
     if (taking.has(c.id)) cls.push('taking');
-    return cardHTML(c, cls.join(' '));
+    return cls.join(' ');
+  };
+  const over = view.over;
+  // 場は2段（多いときは3段）のマス目に、左の列から順に並べる
+  const rows = view.field.length > 12 ? 3 : 2;
+  $('field').style.setProperty('--rows', rows);
+  $('field').style.setProperty('--cols', Math.max(4, Math.ceil(view.field.length / rows)));
+  $('field').innerHTML = view.field.map((i) => {
+    if (i == null) return '<div class="card slot"></div>';
+    const c = CARDS[i];
+    if (over && over.on === i) {
+      return `<div class="stack">${cardHTML(c, fieldCls(c))}${cardHTML(CARDS[over.id], 'on-top ' + fieldCls(CARDS[over.id]))}</div>`;
+    }
+    return cardHTML(c, fieldCls(c));
   }).join('');
 
   const handEl = $('p-hand');
@@ -235,11 +303,31 @@ function renderView(view) {
 
   renderCaptured($('p-cap'), C(view.me.cap), recent);
   renderCaptured($('cpu-cap'), C(view.opp.cap), recent);
-  $('p-yaku').textContent = yakuLine(C(view.me.cap));
-  $('cpu-yaku').textContent = yakuLine(C(view.opp.cap));
+  $('p-yaku').innerHTML = yakuLine(C(view.me.cap));
+  $('cpu-yaku').innerHTML = yakuLine(C(view.opp.cap));
+  setTimer(view.timer);
+  $('stamp-btn').hidden = MODE === 'cpu';
   $('message').innerHTML = UI.hint || view.msg || '';
   FX.afterRender(view, prevView);
 }
+
+/* ----- 持ち時間バー (online) ----- */
+const TIMER = { end: 0, total: 0, mine: false, kind: '' };
+function setTimer(t) {
+  if (!t) { TIMER.end = 0; return; }
+  const end = Date.now() + t.remain;
+  if (TIMER.kind !== t.kind || TIMER.mine !== t.mine || Math.abs(end - TIMER.end) > 1500) Object.assign(TIMER, { end, total: t.total, mine: t.mine, kind: t.kind });
+}
+setInterval(() => {
+  const el = $('timer');
+  if (!TIMER.end) { el.hidden = true; return; }
+  const left = Math.max(0, TIMER.end - Date.now());
+  el.hidden = false;
+  el.classList.toggle('mine', TIMER.mine);
+  el.classList.toggle('hurry', left < 10000);
+  el.querySelector('.bar').style.width = (100 * left / TIMER.total) + '%';
+  el.querySelector('.label').textContent = `${TIMER.mine ? 'あなた' : '相手'}の持ち時間 ${Math.ceil(left / 1000)}秒`;
+}, 200);
 
 // Engine-side render: draw our own seat, and push the guest's view over the network.
 function render() {
@@ -292,18 +380,22 @@ const yakuListHTML = (y) => `<ul class="yaku-list">${y.map(([n, p]) => `<li><spa
 async function resolveCard(w, card, target) {
   const ms = matchesOf(card);
   S.recent = new Set([card.id]);
-  S.field.push(card);
   if (!ms.length) {
+    const slot = S.field.indexOf(null);
+    if (slot >= 0) S.field[slot] = card; else S.field.push(card);
     render();
     await sleep(450);
     S.recent.clear();
     return;
   }
   const take = ms.length === 3 ? ms : [target && ms.includes(target) ? target : ms[0]];
+  S.over = { id: card.id, on: take[0].id };     // 出した札を取る札の上に重ねる
   S.taking = new Set([card.id, ...take.map((c) => c.id)]);
   render();
   await sleep(650);
-  S.field = S.field.filter((c) => !S.taking.has(c.id));
+  S.field = S.field.map((c) => (c && S.taking.has(c.id) ? null : c));
+  trimField();
+  S.over = null;
   S.cap[w].push(card, ...take);
   S.recent = new Set(S.taking);
   S.taking.clear();
@@ -322,13 +414,15 @@ async function drawPhase(w) {
   if (ms.length === 2) {
     if (isHuman(w)) {
       S.wait = { who: w, kind: 'drawPick' };
+      startTimer(w, 'drawPick');
       say((v) => (v === w ? `山札から <b>${card.name}</b>。取る札を場から選んでください` : `${nameFor(v, w)}が取る札を選んでいます…`));
       target = await new Promise((r) => (S.pickResolver = r));
       S.pickResolver = null;
+      clearTimer();
       S.wait = null;
       say(() => '');
     } else {
-      target = ms.reduce((a, b) => (evalTake('c', [card, b]) > evalTake('c', [card, a]) ? b : a));
+      target = bestPick(w, card, ms);
     }
   }
   S.drawn = null;
@@ -372,11 +466,14 @@ async function afterTurn(w) {
     const buttons = canKoi ? KOI_BUTTONS : SHOBU_ONLY;
     let koi = false;
     if (w === 'p') {
-      if (MODE === 'host') say((v) => (v === 'p' ? '' : '相手が役を作りました。こいこいするか考えています…'));
-      koi = await askLocal(html, buttons);
+      if (MODE === 'host') { startTimer('p', 'koi'); say((v) => (v === 'p' ? '' : '相手が役を作りました。こいこいするか考えています…')); }
+      koi = await withTimeout(askLocal(html, buttons), () => { if (modalOpen()) closeModal(false); });
+      clearTimer();
     } else if (MODE === 'host') {
+      startTimer('c', 'koi');
       say((v) => (v === 'p' ? '相手が役を作りました。こいこいするか考えています…' : ''));
-      koi = await NET.ask({ t: 'koi-ask', html, buttons });
+      koi = await withTimeout(NET.ask({ t: 'koi-ask', html, buttons }), () => NET.send({ t: 'abort-ask' }), 2000);
+      clearTimer();
     } else if (!canKoi) {
       koi = false;
     } else {
@@ -402,6 +499,7 @@ async function afterTurn(w) {
 function nextTurn(w) {
   if (!isHuman(w)) return cpuTurn();
   S.wait = { who: w, kind: 'select' };
+  startTimer(w, 'select');
   say((v) => (v === w
     ? '手札を選んでください（<span style="color:var(--gold)">●</span> は場に同じ月の札あり）'
     : `${nameFor(v, w)}の番…`));
@@ -416,6 +514,7 @@ async function handlePlay(w, cardId, targetId) {
   const target = targetId == null ? null : ms.find((c) => c.id === targetId) || null;
   if (ms.length === 2 && !target) return;
   S.wait = null;
+  clearTimer();
   say(() => '');
   S.hand[w] = S.hand[w].filter((c) => c !== card);
   await resolveCard(w, card, target);
@@ -424,7 +523,7 @@ async function handlePlay(w, cardId, targetId) {
 }
 function handlePick(w, id) {
   if (!S.wait || S.wait.who !== w || S.wait.kind !== 'drawPick' || !S.pickResolver) return;
-  const fc = S.field.find((c) => c.id === id);
+  const fc = fieldCards().find((c) => c.id === id);
   if (fc && fc.month === S.drawn.month) S.pickResolver(fc);
 }
 
@@ -451,7 +550,7 @@ function submitPick(id) {
 function onHandClick(id) {
   if (!V || V.phase !== 'select') return;
   const card = CARDS[id];
-  const ms = V.field.map((i) => CARDS[i]).filter((f) => f.month === card.month);
+  const ms = V.field.filter((i) => i != null).map((i) => CARDS[i]).filter((f) => f.month === card.month);
   if (UI.selected === id) {
     if (ms.length === 2) { hint('取る札を場から選んでください'); return; }
     submitPlay(id, ms.length === 1 ? ms[0].id : null);
@@ -497,20 +596,58 @@ function evalTake(w, cards) {
   const gain = scoreOf(S.cap[w].concat(cards)) - scoreOf(S.cap[w]);
   return cards.reduce((s, c) => s + cardValue(c), 0) + gain * 12;
 }
-function cpuChoose() {
+function chooseMove(w) {
+  const o = other(w);
   let best = null;
-  for (const card of S.hand.c) {
+  for (const card of S.hand[w]) {
     const ms = matchesOf(card);
     let opts;
-    if (!ms.length) opts = [{ target: null, v: -cardValue(card) * 0.8 - evalTake('p', [card]) * 0.3 }];
-    else if (ms.length === 3) opts = [{ target: null, v: evalTake('c', [card, ...ms]) + 5 }];
-    else opts = ms.map((t) => ({ target: t, v: evalTake('c', [card, t]) + evalTake('p', [t]) * 0.2 }));
+    if (!ms.length) opts = [{ target: null, v: -cardValue(card) * 0.8 - evalTake(o, [card]) * 0.3 }];
+    else if (ms.length === 3) opts = [{ target: null, v: evalTake(w, [card, ...ms]) + 5 }];
+    else opts = ms.map((t) => ({ target: t, v: evalTake(w, [card, t]) + evalTake(o, [t]) * 0.2 }));
     for (const o of opts) {
       const v = o.v + Math.random() * 0.5;
       if (!best || v > best.v) best = { card, target: o.target, v };
     }
   }
   return best;
+}
+const cpuChoose = () => chooseMove('c');
+const bestPick = (w, card, ms) => ms.reduce((a, b) => (evalTake(w, [card, b]) > evalTake(w, [card, a]) ? b : a));
+
+/* ---------- online turn timer (持ち時間) ---------- */
+const TURN_MS = 30000;
+const KOI_MS = 25000;
+function startTimer(w, kind) {
+  clearTimer();
+  if (MODE !== 'host') return;
+  const total = kind === 'koi' ? KOI_MS : TURN_MS;
+  S.timer = { who: w, kind, end: Date.now() + total, total };
+  if (kind !== 'koi') S.timerId = setTimeout(() => onTimeout(w, kind), total);
+}
+function clearTimer() {
+  clearTimeout(S.timerId);
+  S.timer = null;
+}
+function onTimeout(w, kind) {
+  S.timer = null;
+  if (!S.wait || S.wait.who !== w || S.wait.kind !== kind) return;
+  say((v) => (v === w ? '時間切れ！自動で札を出しました' : `${nameFor(v, w)}が時間切れ。自動で札を出しました`));
+  if (kind === 'select') {
+    const m = chooseMove(w);
+    handlePlay(w, m.card.id, m.target ? m.target.id : null);
+  } else {
+    handlePick(w, bestPick(w, S.drawn, matchesOf(S.drawn)).id);
+  }
+}
+// online only: resolve with false if no answer in time
+function withTimeout(promise, onExpire, extra = 0) {
+  if (MODE !== 'host') return promise;
+  return new Promise((resolve) => {
+    let done = false;
+    const t = setTimeout(() => { if (!done) { done = true; onExpire(); resolve(false); } }, KOI_MS + extra);
+    promise.then((v) => { if (!done) { done = true; clearTimeout(t); resolve(v); } });
+  });
 }
 function cpuWantsKoi(score) {
   if (S.koi.p > 0) return false;           // 相手がこいこい中なら即上がる
@@ -537,10 +674,51 @@ function deal() {
     S.hand.p = S.deck.splice(0, 8);
     S.hand.c = S.deck.splice(0, 8);
     S.field = S.deck.splice(0, 8);
-  } while (hasFour(S.field) || hasFour(S.hand.p) || hasFour(S.hand.c));
+  } while (hasFour(S.field) || (!RULES.teshi && (hasFour(S.hand.p) || hasFour(S.hand.c))));
   S.hand.p.sort(byMonth);
   S.hand.c.sort(byMonth);
   S.field.sort(byMonth);
+}
+
+/* ---------- 成績表 ---------- */
+function historyRows(v) {
+  return S.history.map((h) => ({ round: h.round, me: h.winner === v ? h.pts : 0, opp: h.winner && h.winner !== v ? h.pts : 0, names: h.names, draw: !h.winner }));
+}
+function historyTable(rows, opp) {
+  if (!rows.length) return '';
+  const sum = (k) => rows.reduce((s, r) => s + r[k], 0);
+  return `<table class="score-sheet"><thead><tr><th>月</th><th>あなた</th><th>${opp}</th><th>役</th></tr></thead><tbody>${rows.map((r) => `<tr>
+    <td>${r.round}</td><td class="${r.me ? 'win' : ''}">${r.me || (r.draw ? '－' : '0')}</td><td class="${r.opp ? 'win' : ''}">${r.opp || (r.draw ? '－' : '0')}</td>
+    <td class="names">${r.draw ? '流れ' : r.names.join('・')}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td>計</td><td>${sum('me')}</td><td>${sum('opp')}</td><td></td></tr></tfoot></table>`;
+}
+
+/* ---------- 親決め ---------- */
+async function oyaKime() {
+  const deck = shuffle(CARDS.slice());
+  const a = deck.pop();
+  let b;
+  do { b = deck.pop(); } while (b.month === a.month);
+  const draw = { p: a, c: b };
+  S.oya = a.month < b.month ? 'p' : 'c';
+  const htmlFor = (v) => `<h2>親決め</h2><p style="font-size:14px">札を1枚ずつめくり、月が早いほうが親（先手）です</p>
+    <div class="oyakime">
+      <div class="ok-side"><div class="ok-who">あなた</div>${cardHTML(draw[v], 'ok-card')}<div class="ok-m">${draw[v].month}月</div></div>
+      <div class="ok-vs">VS</div>
+      <div class="ok-side"><div class="ok-who">${oppName()}</div>${cardHTML(draw[other(v)], 'ok-card late')}<div class="ok-m">${draw[other(v)].month}月</div></div>
+    </div>
+    <p class="ok-result">${S.oya === v ? 'あなた' : oppName()}が親です</p>`;
+  await modalBoth(htmlFor, [{ label: 'はじめる', value: true }]);
+}
+
+// 手四（同じ月4枚）・くっつき（同じ月2枚×4組）
+function teshiOf(hand) {
+  const cnt = {};
+  hand.forEach((c) => { cnt[c.month] = (cnt[c.month] || 0) + 1; });
+  const v = Object.values(cnt);
+  if (v.includes(4)) return '手四';
+  if (v.length === 4 && v.every((n) => n === 2)) return 'くっつき';
+  return null;
 }
 
 async function startRound() {
@@ -551,9 +729,21 @@ async function startRound() {
   S.lastYaku = { p: [], c: [] };
   S.wait = null;
   S.drawn = null;
+  S.over = null;
+  clearTimer();
   deal();
   say((v) => `${S.round}月目　親：${nameFor(v, S.oya)}`);
-  await sleep(900);
+  fxAll({ k: 'round', who: S.oya, round: S.round, rounds: S.rounds });
+  await sleep(1500);
+  if (RULES.teshi) {
+    for (const w of [S.oya, other(S.oya)]) {
+      const t = teshiOf(S.hand[w]);
+      if (!t) continue;
+      fxAll({ k: 'yaku', who: w, names: [`${t} 6文`], cards: ids(S.hand[w]), score: 6 });
+      await sleep(2100);
+      return endRound(w, [[t, 6]]);
+    }
+  }
   nextTurn(S.oya);
 }
 
@@ -564,25 +754,35 @@ function modalBoth(htmlFor, buttons) {
   const remote = NET.ask({ t: 'modal', html: htmlFor('c'), buttons });
   return Promise.all([
     local.then((a) => {
-      if (NET.pending) modal('<p>相手を待っています…</p>', []);
+      // 置き換えられた（切断の通知など）ときや、接続が切れたあとは「待っています」を出さない
+      if (a !== undefined && NET.pending && !NET.closing) modal('<p>相手を待っています…</p>', []);
       return a;
     }),
     remote,
   ]).then((r) => { if (modalOpen()) closeModal(); NET.send({ t: 'close' }); return r; });
 }
 
-async function endRound(winner) {
+async function endRound(winner, special) {
   S.wait = null;
+  clearTimer();
   let y = [], pts = 0;
   const notes = [];
+  let oyaken = false;
+  if (!winner && RULES.oyaken) {
+    winner = S.oya;
+    special = [['親権', 6]];
+    oyaken = true;
+    notes.push('どちらも上がれなかったので親に6文');
+  }
   if (winner) {
-    y = calcYaku(S.cap[winner]);
+    y = special || calcYaku(S.cap[winner]);
     const base = yakuTotal(y);
     pts = base;
-    if (base >= 7) { pts *= 2; notes.push('7文以上で2倍'); }
-    if (S.koi[other(winner)] > 0) { pts *= 2; notes.push('相手のこいこいで2倍'); }
+    if (RULES.double7 && base >= 7) { pts *= 2; notes.push('7文以上で2倍'); }
+    if (RULES.koiDouble && !special && S.koi[other(winner)] > 0) { pts *= 2; notes.push('相手のこいこいで2倍'); }
     S.totals[winner] += pts;
   }
+  S.history.push({ round: S.round, winner, pts, names: y.map(([n]) => n) });
   const prevOya = S.oya;
   if (winner) S.oya = winner;
   if (winner) fxAll({ k: 'win', who: winner });
@@ -593,12 +793,12 @@ async function endRound(winner) {
     let h;
     if (!winner) h = `<h2>流れ</h2><p>どちらも上がれませんでした。</p><p>親は${nameFor(v, prevOya)}のままです。</p>`;
     else {
-      h = `<h2>${winner === v ? 'あなたの上がり！' : `${oppName()}の上がり`}</h2>
+      h = `<h2>${winner === v ? 'あなたの上がり！' : `${oppName()}の上がり`}${oyaken ? '（親権）' : ''}</h2>
         ${yakuListHTML(y)}
         ${notes.length ? `<p style="font-size:14px">${notes.join(' / ')}</p>` : ''}
         <p>${winner === v ? '獲得' : '相手の獲得'} <span class="big">${pts}</span> 文</p>`;
     }
-    return h + `<p>あなた ${S.totals[v]} 文　－　${oppName()} ${S.totals[other(v)]} 文</p>`;
+    return h + historyTable(historyRows(v), oppName());
   };
   await modalBoth(htmlFor, [{ label: last ? '結果を見る' : '次の月へ', value: true }]);
   if (last) return gameOver();
@@ -610,7 +810,7 @@ async function gameOver() {
   const htmlFor = (v) => {
     const me = S.totals[v], op = S.totals[other(v)];
     const title = me > op ? 'あなたの勝ち！' : me < op ? `${oppName()}の勝ち…` : '引き分け';
-    return `<h2>${title}</h2><p>あなた <span class="big">${me}</span> 文</p><p>${oppName()} <span class="big">${op}</span> 文</p>`;
+    return `<h2>${title}</h2><p>あなた <span class="big">${me}</span> 文　${oppName()} <span class="big">${op}</span> 文</p>${historyTable(historyRows(v), oppName())}`;
   };
   if (MODE === 'cpu') {
     await modal(htmlFor('p'), [{ label: 'もう一度遊ぶ', value: true }]);
@@ -670,7 +870,7 @@ $('rules-btn').onclick = () => {
 const SAVE_KEY = 'hanafuda-koikoi-save';
 function saveGame() {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ rounds: S.rounds, round: S.round, totals: S.totals, oya: S.oya }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ rounds: S.rounds, round: S.round, totals: S.totals, oya: S.oya, history: S.history }));
   } catch (e) { /* storage unavailable */ }
 }
 function loadSave() {
@@ -764,6 +964,7 @@ const NET = {
 function onNetData(d) {
   if (!d || typeof d !== 'object') return;
   if (d.t === 'ping') return;
+  if (d.t === 'stamp') { showBubble('opp', String(d.text).slice(0, 20)); return; }
   if (NET.role === 'host') {
     if (d.t === 'ans' && NET.waiters[d.q]) { const w = NET.waiters[d.q]; delete NET.waiters[d.q]; w(d.value); }
     else if (d.t === 'play') handlePlay('c', +d.card, d.target == null ? null : +d.target);
@@ -775,6 +976,7 @@ function onNetData(d) {
   const answer = (q, value) => NET.send({ t: 'ans', q, value });
   switch (d.t) {
     case 'start':
+      if (d.rules) RULES = Object.assign({}, RULE_DEFAULTS, d.rules);
       NET.waitingModal = false;
       if (modalOpen()) closeModal();
       break;
@@ -785,7 +987,11 @@ function onNetData(d) {
       FX.play(d.d, d.d.who === 'c');
       break;
     case 'koi-ask':
-      askLocal(d.html, d.buttons || KOI_BUTTONS).then((v) => answer(d.q, !!v));
+      NET.koiOpen = true;
+      askLocal(d.html, d.buttons || KOI_BUTTONS).then((v) => { NET.koiOpen = false; answer(d.q, !!v); });
+      break;
+    case 'abort-ask': // 時間切れ → 勝負
+      if (NET.koiOpen && modalOpen()) closeModal(false);
       break;
     case 'modal':
       modal(d.html, d.buttons).then((v) => {
@@ -944,12 +1150,14 @@ function netError(text) {
 }
 
 // ホスト側: 対戦開始（親はランダム）
-function startMatch(rounds) {
+async function startMatch(rounds) {
   S.rounds = rounds;
   S.round = 0;
   S.totals = { p: 0, c: 0 };
-  S.oya = Math.random() < 0.5 ? 'p' : 'c';
-  NET.send({ t: 'start' });
+  S.history = [];
+  NET.send({ t: 'start', rules: RULES });
+  render();
+  await oyaKime();
   startRound();
 }
 
@@ -963,6 +1171,9 @@ function resetBoard() {
   S.deck = []; S.field = []; S.hand = { p: [], c: [] }; S.cap = { p: [], c: [] };
   S.koi = { p: 0, c: 0 };
   S.msg = { p: '', c: '' };
+  S.history = [];
+  S.over = null;
+  clearTimer();
   render();
 }
 
@@ -978,10 +1189,12 @@ async function showTitle() {
     (save ? [{ label: '続きから', value: 'resume' }] : []).concat([
       { label: 'CPUと対戦', value: 'cpu', alt: !!save },
       { label: 'オンライン対戦', value: 'online', alt: true },
+      { label: 'ルール設定', value: 'settings', alt: true },
     ])
   );
+  if (choice === 'settings') { await settingsDialog(true); return showTitle(); }
   if (choice === 'resume') {
-    Object.assign(S, { rounds: save.rounds, round: save.round, totals: save.totals, oya: save.oya });
+    Object.assign(S, { rounds: save.rounds, round: save.round, totals: save.totals, oya: save.oya, history: save.history || [] });
     return startRound();
   }
   if (choice === 'online') return onlineMenu();
@@ -992,6 +1205,8 @@ async function showTitle() {
   if (rounds === 'back' || rounds === undefined) return showTitle();
   clearSave();
   S.rounds = rounds;
+  S.history = [];
+  await oyaKime();
   startRound();
 }
 
@@ -1006,6 +1221,119 @@ async function onlineMenu() {
   if (v === 'join') return joinFlow();
   showTitle();
 }
+
+/* ---------- menu ---------- */
+const inGame = () => MODE !== 'cpu' || S.round > 0;
+$('menu-btn').onclick = async () => {
+  if (modalOpen()) return;
+  const v = await modal('<h2>メニュー</h2>', [
+    { label: '役一覧', value: 'rules', alt: true },
+    { label: '成績表', value: 'score', alt: true },
+    { label: 'ルール設定', value: 'settings', alt: true },
+    { label: 'アプリとして追加', value: 'install', alt: true },
+    ...(inGame() ? [{ label: MODE === 'cpu' ? 'タイトルに戻る' : '対戦をやめる', value: 'quit' }] : []),
+    { label: '閉じる', value: 'close', alt: true },
+  ]);
+  if (v === 'rules') return modal(rulesHTML(), [{ label: '閉じる', value: true }]);
+  if (v === 'score') {
+    const rows = V && V.history ? V.history : [];
+    return modal(`<h2>成績表</h2>${historyTable(rows, V ? V.oppName : 'CPU') || '<p>まだ記録がありません</p>'}`, [{ label: '閉じる', value: true }]);
+  }
+  if (v === 'settings') return settingsDialog(!inGame());
+  if (v === 'install') return $('install-btn').onclick();
+  if (v === 'quit') {
+    const ok = await modal(
+      `<h2>${MODE === 'cpu' ? 'タイトルに戻りますか？' : '対戦をやめますか？'}</h2>
+       <p style="font-size:14px">${MODE === 'cpu' ? '今の月の途中経過は消えます（前の月までは「続きから」で再開できます）。' : '相手との対戦が終了します。'}</p>`,
+      [{ label: 'やめる', value: true }, { label: '続ける', value: false, alt: true }]
+    );
+    if (!ok) return;
+    if (MODE !== 'cpu') NET.send({ t: 'bye' });
+    toTitle();
+  }
+};
+
+/* ---------- ルール設定 ---------- */
+async function settingsDialog(editable) {
+  const rows = Object.keys(RULE_DEFAULTS).map((k) => `
+    <label class="rule-row${editable ? '' : ' ro'}">
+      <input type="checkbox" data-rule="${k}" ${RULES[k] ? 'checked' : ''} ${editable ? '' : 'disabled'}>
+      <span><b>${RULE_LABELS[k][0]}</b><small>${RULE_LABELS[k][1]}</small></span>
+    </label>`).join('');
+  const v = await modal(
+    `<h2>ルール設定</h2><div class="rules-form">${rows}</div>
+     ${editable ? '<p style="font-size:12px">オンライン対戦では、部屋を作った人のルールが使われます。</p>' : '<p style="font-size:12px">対戦中は変更できません（タイトル画面で変更できます）。</p>'}`,
+    editable ? [{ label: '保存', value: 'save' }, { label: '初期設定に戻す', value: 'reset', alt: true }, { label: 'キャンセル', value: 'cancel', alt: true }] : [{ label: '閉じる', value: 'close' }]
+  );
+  if (v === 'save') {
+    document.querySelectorAll('#modal [data-rule]').forEach((el) => { RULES[el.dataset.rule] = el.checked; });
+    saveRules();
+  } else if (v === 'reset') {
+    RULES = Object.assign({}, RULE_DEFAULTS);
+    saveRules();
+    return settingsDialog(true);
+  }
+}
+
+/* ---------- スタンプ (online) ---------- */
+const STAMPS = ['よろしく！', 'ナイス！', 'うわー！', '考え中…', 'ありがとう！', 'またね！'];
+let lastStamp = 0;
+function showBubble(side, text) {
+  const el = $(side === 'me' ? 'p-bubble' : 'cpu-bubble');
+  el.textContent = text;
+  el.hidden = false;
+  el.classList.remove('pop');
+  void el.offsetWidth;
+  el.classList.add('pop');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.hidden = true; }, 2600);
+  Sound.play('tick');
+}
+$('stamp-menu').innerHTML = STAMPS.map((t) => `<button data-stamp="${t}">${t}</button>`).join('');
+$('stamp-btn').onclick = () => { $('stamp-menu').hidden = !$('stamp-menu').hidden; };
+$('stamp-menu').onclick = (e) => {
+  const t = e.target.dataset && e.target.dataset.stamp;
+  if (!t) return;
+  $('stamp-menu').hidden = true;
+  if (Date.now() - lastStamp < 1500) return;
+  lastStamp = Date.now();
+  NET.send({ t: 'stamp', text: t });
+  showBubble('me', t);
+};
+
+/* ---------- 札の長押しで拡大 ---------- */
+(() => {
+  let timer = 0, start = null, shown = false, pressed = null, swallowUntil = 0;
+  const zoom = $('zoom');
+  const hide = () => {
+    clearTimeout(timer);
+    if (shown) { zoom.hidden = true; shown = false; swallowUntil = Date.now() + 400; }
+  };
+  document.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('#app .card[data-id], .modal .card[data-id]');
+    if (!el) return;
+    start = { x: e.clientX, y: e.clientY };
+    pressed = el.dataset.id;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const c = CARDS[+el.dataset.id];
+      zoom.innerHTML = `${cardHTML(c, 'zoomed')}<div class="zoom-name">${c.name}</div><div class="zoom-type">${c.month}月・${TYPE_LABEL[c.type]}</div>`;
+      zoom.hidden = false;
+      shown = true;
+      vibrate(10);
+    }, 450);
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) clearTimeout(timer);
+  });
+  ['pointerup', 'pointercancel'].forEach((ev) => document.addEventListener(ev, () => { start = null; hide(); }));
+  // 長押しのあとのクリック（札を出す操作）は無視する
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('.card[data-id]');
+    if (Date.now() < swallowUntil && el && el.dataset.id === pressed) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+  document.addEventListener('contextmenu', (e) => { if (e.target.closest('.card')) e.preventDefault(); });
+})();
 
 /* ---------- sound toggle ---------- */
 function updateSoundBtn() {

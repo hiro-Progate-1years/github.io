@@ -576,3 +576,184 @@ button {
 
 /* your hand: bigger "can match" marker */
 .player-hand .card.canmatch::before { width: 11px; height: 11px; margin-left: -5.5px; top: -7px; z-index: 1; }
+
+/* =========================================================
+ *  detail polish
+ * ========================================================= */
+/* fixed field slots + stacked capture */
+.field .card.slot { visibility: hidden; box-shadow: none; }
+.field .stack { position: relative; }
+.field .stack .card.on-top {
+  position: absolute;
+  left: 22%;
+  top: 16%;
+  z-index: 2;
+  box-shadow: -2px 3px 8px rgba(0, 0, 0, .6);
+}
+
+/* yaku chips (achieved / あと1) */
+.yaku-line { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.chip {
+  display: inline-block;
+  font-size: 12px;
+  line-height: 1;
+  padding: 3px 7px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+.chip.done { background: var(--gold); color: #2b1a10; font-weight: bold; }
+.chip.total { background: transparent; color: var(--gold); border: 1px solid var(--gold); }
+.chip.near { background: rgba(255, 255, 255, .1); color: #f6e7c1; border: 1px dashed rgba(232, 196, 106, .7); }
+
+/* turn timer (online) */
+.timer {
+  position: relative;
+  height: 16px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, .3);
+  overflow: hidden;
+  max-width: 420px;
+  width: 100%;
+  margin: -2px auto 0;
+}
+.timer .bar { position: absolute; inset: 0 auto 0 0; background: #6f8fb8; transition: width .2s linear; }
+.timer.mine .bar { background: var(--gold); }
+.timer.hurry .bar { background: #d9472b; }
+.timer .label {
+  position: relative;
+  display: block;
+  text-align: center;
+  font-size: 11px;
+  line-height: 16px;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+
+/* menu / dialogs */
+.modal .btns .btn { flex: 1 1 40%; }
+.score-sheet { width: 100%; border-collapse: collapse; margin: 10px 0 2px; font-size: 13px; }
+.score-sheet th, .score-sheet td { border-bottom: 1px dotted #c9b48a; padding: 3px 4px; text-align: center; }
+.score-sheet th { color: var(--red); font-weight: bold; }
+.score-sheet td.win { color: var(--red); font-weight: bold; }
+.score-sheet td.names { text-align: left; font-size: 11px; color: #6b5a40; }
+.score-sheet tfoot td { font-weight: bold; border-top: 2px solid #c9b48a; border-bottom: none; }
+.rules-form { text-align: left; }
+.rule-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 2px;
+  border-bottom: 1px dotted #c9b48a;
+  cursor: pointer;
+}
+.rule-row.ro { cursor: default; opacity: .8; }
+.rule-row input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--red); flex: none; }
+.rule-row b { display: block; font-size: 15px; }
+.rule-row small { display: block; font-size: 12px; color: #6b5a40; }
+
+/* 親決め */
+.oyakime { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 12px 0 6px; }
+.ok-side { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.ok-who { font-size: 13px; font-weight: bold; }
+.ok-m { font-size: 14px; }
+.ok-vs { font-size: 20px; font-weight: bold; color: var(--red); }
+.oyakime .card { width: 76px; animation: okflip .5s ease-out both; }
+.oyakime .card.late { animation-delay: .45s; }
+.ok-result { font-size: 20px; font-weight: bold; color: var(--red); animation: okres .4s 1s both; }
+@keyframes okflip { from { transform: rotateY(90deg) scale(.8); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes okres { from { opacity: 0; transform: scale(1.6); } to { opacity: 1; transform: none; } }
+
+/* round banner */
+.fx-banner.round::before {
+  background: linear-gradient(90deg, transparent, rgba(20, 50, 30, .92) 12%, rgba(20, 50, 30, .92) 88%, transparent);
+  border-top: 2px solid var(--gold);
+  border-bottom: 2px solid var(--gold);
+}
+.fx-big.fx-mid { font-size: 40px; color: var(--gold); }
+
+/* stamps */
+.side-head { position: relative; }
+.stamp-btn {
+  margin-left: auto;
+  background: rgba(0, 0, 0, .25);
+  border: 1px solid rgba(232, 196, 106, .6);
+  border-radius: 14px;
+  padding: 2px 10px;
+  font-size: 15px;
+}
+.stamp-menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.stamp-menu[hidden] { display: none; }
+.stamp-menu button {
+  border: 1px solid var(--gold);
+  background: #fbf5e6;
+  color: #2b1a10;
+  border-radius: 14px;
+  padding: 5px 12px;
+  font-size: 14px;
+  font-weight: bold;
+}
+.bubble {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  transform: translateX(-50%);
+  background: #fff;
+  color: #2b1a10;
+  font-weight: bold;
+  font-size: 15px;
+  padding: 6px 14px;
+  border-radius: 14px;
+  white-space: nowrap;
+  z-index: 5;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .4);
+}
+.cpu-side .bubble { bottom: auto; top: calc(100% + 4px); }
+.bubble.pop { animation: bubble 2.6s ease both; }
+@keyframes bubble {
+  0% { opacity: 0; transform: translateX(-50%) scale(.6); }
+  10% { opacity: 1; transform: translateX(-50%) scale(1.05); }
+  15% { transform: translateX(-50%) scale(1); }
+  85% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* long-press zoom */
+.zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(0, 0, 0, .55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+  color: #fff;
+}
+.zoom[hidden] { display: none; }
+.zoom .card.zoomed { width: min(60vw, 260px); animation: zoomin .18s ease-out; }
+.zoom .card.zoomed .badge-month { display: none; }
+.zoom-name { font-size: 22px; font-weight: bold; text-shadow: 0 2px 4px #000; }
+.zoom-type { font-size: 14px; color: var(--gold); }
+@keyframes zoomin { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* field as a fixed board: 2 rows, filled column by column */
+.field {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--rows, 2), auto);
+  --fgap: 8px;
+  --fmax: 78px;
+  grid-auto-columns: min(var(--fmax), calc((100% - (var(--cols, 4) - 1) * var(--fgap)) / var(--cols, 4)));
+  gap: var(--fgap);
+  justify-content: center;
+  align-content: center;
+}
+.field .card, .field .stack { width: 100%; }
+@media (max-width: 620px) { .field { --fgap: 5px; --fmax: 70px; row-gap: 6px; } }
