@@ -335,11 +335,23 @@ async function drawPhase(w) {
   await resolveCard(w, card, target);
 }
 
-function koiAskHTML(y, score) {
+function koiAskHTML(y, score, canKoi = true) {
   return `<h2>役ができました！</h2>${yakuListHTML(y)}<p>現在 <span class="big">${score}</span> 文</p>
-    <p style="font-size:13px">「こいこい」で続行すると役を伸ばせますが、相手に上がられると相手の得点が2倍になります。</p>`;
+    <p style="font-size:13px">${canKoi
+      ? '「こいこい」で続行すると役を伸ばせますが、相手に上がられると相手の得点が2倍になります。'
+      : '手札がもう無いので「こいこい」はできません。このまま勝負です！'}</p>`;
 }
 const KOI_BUTTONS = [{ label: 'こいこい', value: true }, { label: '勝負！', value: false, alt: true }];
+const SHOBU_ONLY = [{ label: '勝負！', value: false }];
+// 選択画面が別の画面に置き換えられても、答えが出るまで出し直す
+async function askLocal(html, buttons) {
+  for (;;) {
+    const v = await modal(html, buttons);
+    if (v !== undefined) return v;
+    await new Promise((r) => setTimeout(r, 50));
+    while (modalOpen()) await new Promise((r) => setTimeout(r, 200));
+  }
+}
 
 // After a full turn: check for new yaku → koi-koi decision
 async function afterTurn(w) {
@@ -355,15 +367,18 @@ async function afterTurn(w) {
     fxAll({ k: 'yaku', who: w, names: fresh.map(([n, p]) => `${n} ${p}文`), cards: cardIds, score });
     await sleep(2100);
     const canKoi = S.hand[w].length > 0;
+    // 手札が無いときは「こいこい」できないので、説明付きで「勝負」だけを出す
+    const html = koiAskHTML(y, score, canKoi);
+    const buttons = canKoi ? KOI_BUTTONS : SHOBU_ONLY;
     let koi = false;
-    if (!canKoi) {
-      koi = false;
-    } else if (w === 'p') {
+    if (w === 'p') {
       if (MODE === 'host') say((v) => (v === 'p' ? '' : '相手が役を作りました。こいこいするか考えています…'));
-      koi = await modal(koiAskHTML(y, score), KOI_BUTTONS);
+      koi = await askLocal(html, buttons);
     } else if (MODE === 'host') {
       say((v) => (v === 'p' ? '相手が役を作りました。こいこいするか考えています…' : ''));
-      koi = await NET.ask({ t: 'koi-ask', html: koiAskHTML(y, score) });
+      koi = await NET.ask({ t: 'koi-ask', html, buttons });
+    } else if (!canKoi) {
+      koi = false;
     } else {
       koi = cpuWantsKoi(score);
       say(() => `CPU：${y.map(([n]) => n).join('・')}`);
@@ -770,7 +785,7 @@ function onNetData(d) {
       FX.play(d.d, d.d.who === 'c');
       break;
     case 'koi-ask':
-      modal(d.html, KOI_BUTTONS).then((v) => answer(d.q, !!v));
+      askLocal(d.html, d.buttons || KOI_BUTTONS).then((v) => answer(d.q, !!v));
       break;
     case 'modal':
       modal(d.html, d.buttons).then((v) => {
