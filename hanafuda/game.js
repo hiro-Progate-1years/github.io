@@ -55,158 +55,16 @@ def(11, 'kasu', '柳に雷', { key: 'kaminari', emoji: '⚡' });
 def(12, 'hikari', '桐に鳳凰', { key: 'phoenix', emoji: '🦚' });
 kasu(12, 3);
 
-/* ---------- SVG card art ---------- */
-function star(cx, cy, r, fill) {
-  let pts = [];
-  for (let i = 0; i < 10; i++) {
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    const rr = i % 2 ? r * 0.45 : r;
-    pts.push((cx + Math.cos(a) * rr).toFixed(1) + ',' + (cy + Math.sin(a) * rr).toFixed(1));
-  }
-  return `<polygon points="${pts.join(' ')}" fill="${fill}"/>`;
-}
-function blossom(cx, cy, r, petal, center) {
-  let s = '';
-  for (let i = 0; i < 5; i++) {
-    const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
-    s += `<circle cx="${(cx + Math.cos(a) * r * 0.6).toFixed(1)}" cy="${(cy + Math.sin(a) * r * 0.6).toFixed(1)}" r="${(r * 0.5).toFixed(1)}" fill="${petal}"/>`;
-  }
-  return s + `<circle cx="${cx}" cy="${cy}" r="${(r * 0.28).toFixed(1)}" fill="${center}"/>`;
-}
-
-function plantArt(c) {
-  const m = c.month;
-  switch (m) {
-    case 1: // 松
-      return `
-        ${c.key === 'crane' ? '<rect width="60" height="96" fill="#d9472b" opacity=".18"/><circle cx="42" cy="22" r="13" fill="#d9302a"/>' : ''}
-        <path d="M30 96 C26 82 36 72 29 58" stroke="#5b3a1e" stroke-width="5" fill="none"/>
-        <ellipse cx="17" cy="64" rx="14" ry="6.5" fill="#245a28"/>
-        <ellipse cx="43" cy="74" rx="15" ry="6.5" fill="#2f6b2f"/>
-        <ellipse cx="28" cy="86" rx="19" ry="7" fill="#3c7f34"/>`;
-    case 2: // 梅
-      return `
-        <path d="M2 92 C18 80 22 66 40 58 S54 40 58 30" stroke="#3a2416" stroke-width="4" fill="none"/>
-        <path d="M24 70 C14 64 10 54 12 46" stroke="#3a2416" stroke-width="2.5" fill="none"/>
-        ${blossom(12, 46, 7, '#d8262f', '#ffd36b')}${blossom(40, 58, 7, '#d8262f', '#ffd36b')}
-        ${blossom(56, 32, 6, '#d8262f', '#ffd36b')}${blossom(18, 82, 6, '#d8262f', '#ffd36b')}
-        ${blossom(48, 80, 5, '#d8262f', '#ffd36b')}`;
-    case 3: // 桜
-      return `
-        ${blossom(10, 10, 9, '#f6b4c6', '#d8506e')}${blossom(30, 8, 9, '#f8c4d2', '#d8506e')}${blossom(50, 12, 9, '#f6b4c6', '#d8506e')}
-        ${blossom(20, 26, 8, '#f8c4d2', '#d8506e')}${blossom(42, 28, 8, '#f6b4c6', '#d8506e')}
-        ${c.key === 'sakura' ? '' : blossom(14, 80, 9, '#f6b4c6', '#d8506e') + blossom(40, 84, 9, '#f8c4d2', '#d8506e') + blossom(30, 66, 7, '#f6b4c6', '#d8506e')}`;
-    case 4: { // 藤
-      let s = '<rect width="60" height="6" fill="#3a6b2f"/>';
-      [10, 30, 50].forEach((x, k) => {
-        for (let i = 0; i < 7; i++) {
-          s += `<circle cx="${x + (i % 2 ? 2 : -2)}" cy="${10 + i * 6 + k * 3}" r="${4.5 - i * 0.45}" fill="${i % 2 ? '#7d4bb0' : '#9a6bd0'}"/>`;
-        }
-      });
-      return s + '<path d="M0 96 Q30 76 60 92" stroke="#5a3a1a" stroke-width="3" fill="none"/>';
-    }
-    case 5: // 菖蒲
-      return `
-        <path d="M14 96 L18 46 M24 96 L22 56 M36 96 L40 50 M46 96 L44 60" stroke="#2f7a33" stroke-width="3"/>
-        <ellipse cx="18" cy="44" rx="6" ry="9" fill="#5a3aa8"/><ellipse cx="40" cy="48" rx="6" ry="9" fill="#6a48c0"/>
-        <ellipse cx="18" cy="44" rx="2" ry="5" fill="#f2d24a"/><ellipse cx="40" cy="48" rx="2" ry="5" fill="#f2d24a"/>`;
-    case 6: // 牡丹
-      return `
-        <ellipse cx="14" cy="82" rx="12" ry="7" fill="#2f6b2f"/><ellipse cx="46" cy="84" rx="12" ry="7" fill="#2f6b2f"/>
-        <circle cx="30" cy="70" r="15" fill="#c81e4a"/><circle cx="30" cy="70" r="10" fill="#e0457a"/><circle cx="30" cy="70" r="4.5" fill="#ffd36b"/>
-        ${c.type === 'kasu' ? '<circle cx="16" cy="30" r="9" fill="#c81e4a"/><circle cx="16" cy="30" r="5" fill="#e0457a"/>' : ''}`;
-    case 7: { // 萩
-      let s = `<path d="M4 96 Q10 40 50 20 M20 96 Q30 60 58 52 M2 60 Q20 50 30 30" stroke="#3d7a33" stroke-width="2" fill="none"/>`;
-      [[22, 44], [34, 30], [46, 23], [14, 66], [40, 60], [52, 53], [24, 36], [10, 54], [30, 70]].forEach(([x, y]) => {
-        s += `<circle cx="${x}" cy="${y}" r="3" fill="#c8303c"/>`;
-      });
-      return s;
-    }
-    case 8: // 芒
-      return `
-        ${c.key === 'moon' ? '<rect width="60" height="96" fill="#cf3a2a"/><circle cx="30" cy="34" r="16" fill="#fff6d6"/>' : ''}
-        ${c.key === 'kari' ? '<rect width="60" height="60" fill="#f3d9a8"/>' : ''}
-        <path d="M0 60 Q30 40 60 58 L60 96 L0 96 Z" fill="#1b1b1b"/>
-        <path d="M8 96 L14 62 M18 96 L22 56 M30 96 L30 52 M40 96 L38 56 M50 96 L46 62" stroke="#f5efe0" stroke-width="1.2"/>`;
-    case 9: { // 菊
-      const flower = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#f2b62a" stroke="#d47a14" stroke-width="2.5" stroke-dasharray="3 2"/><circle cx="${x}" cy="${y}" r="${r * 0.35}" fill="#c25a10"/>`;
-      return `
-        <path d="M30 96 L30 64 M30 80 L14 72 M30 76 L48 70" stroke="#2f6b2f" stroke-width="2.5"/>
-        <ellipse cx="14" cy="88" rx="10" ry="5" fill="#2f6b2f"/><ellipse cx="46" cy="88" rx="10" ry="5" fill="#2f6b2f"/>
-        ${flower(30, 64, 10)}${c.type === 'kasu' || c.type === 'tan' ? flower(12, 20, 8) + flower(48, 18, 7) : ''}`;
-    }
-    case 10: // 紅葉
-      return `
-        <path d="M0 30 Q30 40 60 20 M0 80 Q30 70 60 90" stroke="#5a3a1a" stroke-width="2" fill="none"/>
-        ${star(10, 22, 8, '#d22b1e')}${star(32, 32, 8, '#e04a1a')}${star(52, 18, 7, '#c51e1e')}
-        ${star(12, 78, 8, '#e04a1a')}${star(34, 74, 8, '#d22b1e')}${star(52, 88, 7, '#f0a020')}`;
-    case 11: { // 柳
-      let s = c.key === 'rain' || c.key === 'kaminari' ? '<rect width="60" height="96" fill="#2c2c3a"/>' : '';
-      [8, 20, 34, 48].forEach((x, i) => {
-        s += `<path d="M${x} 0 Q${x + 8} 30 ${x - 2} ${70 - i * 6}" stroke="#4f9a3a" stroke-width="2.4" fill="none"/>`;
-      });
-      if (c.key === 'rain') s += '<path d="M0 86 Q30 76 60 88 L60 96 L0 96Z" fill="#3a5ea8"/>';
-      if (c.key === 'kaminari') s += '<circle cx="30" cy="70" r="14" fill="#c8303c"/><circle cx="30" cy="70" r="8" fill="#1b1b1b"/>';
-      return s;
-    }
-    case 12: // 桐
-      return `
-        ${c.type === 'kasu' && c.id === 47 ? '<rect width="60" height="96" fill="#f2d24a" opacity=".45"/>' : ''}
-        <path d="M30 6 L30 30" stroke="#5a3a1a" stroke-width="2"/>
-        ${[0, 1, 2, 3].map((i) => `<circle cx="${24 + (i % 2) * 12}" cy="${10 + i * 5}" r="4.5" fill="#8a5ac0"/>`).join('')}
-        <path d="M30 96 C4 92 0 66 18 56 C24 64 28 76 30 96 Z" fill="#2f7a33"/>
-        <path d="M30 96 C56 92 60 66 42 56 C36 64 32 76 30 96 Z" fill="#3c8a3a"/>
-        <path d="M30 96 C22 74 26 58 30 50 C34 58 38 74 30 96 Z" fill="#256a2a"/>`;
-  }
-  return '';
-}
-
-function overlayArt(c) {
-  let s = '';
-  if (c.type === 'tan') {
-    const col = c.tan === 'ao' ? '#2a4fa0' : '#c8232c';
-    s += `<rect x="22" y="12" width="16" height="58" rx="1.5" fill="${col}" stroke="#fff" stroke-width=".8"/>`;
-    if (c.text) {
-      const chars = [...c.text];
-      const step = 52 / chars.length;
-      chars.forEach((ch, i) => {
-        s += `<text x="30" y="${20 + i * step}" font-size="${Math.min(9, step)}" fill="#111" text-anchor="middle" font-weight="bold">${ch}</text>`;
-      });
-    }
-  }
-  if (c.key === 'sakura') {
-    // 幕 (curtain)
-    s += `<path d="M2 42 Q30 54 58 42 L58 92 L2 92 Z" fill="#fff"/>
-      <path d="M2 42 Q30 54 58 42 L58 52 Q30 64 2 52 Z" fill="#b8202a"/>
-      <path d="M2 70 L58 70 L58 78 L2 78Z" fill="#b8202a"/>
-      ${blossom(18, 62, 5, '#d0a0e0', '#7a3a9a')}${blossom(42, 62, 5, '#d0a0e0', '#7a3a9a')}`;
-  }
-  if (c.emoji) {
-    const y = c.type === 'kasu' ? 42 : c.key === 'rain' ? 58 : 50;
-    s += `<text x="30" y="${y}" font-size="${c.type === 'hikari' ? 26 : 22}" text-anchor="middle" dominant-baseline="middle">${c.emoji}</text>`;
-  }
-  if (c.type === 'hikari') {
-    s += `<circle cx="9" cy="9" r="7" fill="#c8232c" stroke="#fff" stroke-width="1"/><text x="9" y="12.5" font-size="9" fill="#fff" text-anchor="middle" font-weight="bold">光</text>`;
-  }
-  // month badge
-  const mn = MONTH_NAMES[c.month - 1];
-  const w = 6 + mn.length * 8;
-  s += `<rect x="${58 - w}" y="84" width="${w}" height="11" rx="2" fill="#fffaf0" opacity=".88"/>
-    <text x="${58 - w / 2}" y="92.5" font-size="8" text-anchor="middle" fill="#3b2412" font-weight="bold">${mn}</text>`;
-  return s;
-}
-
-const svgCache = {};
-function cardSVG(c) {
-  if (!svgCache[c.id]) {
-    svgCache[c.id] = `<svg viewBox="0 0 60 96" xmlns="http://www.w3.org/2000/svg" font-family="serif">
-      <rect width="60" height="96" fill="#fbf5e6"/>${plantArt(c)}${overlayArt(c)}</svg>`;
-  }
-  return svgCache[c.id];
-}
+/* ---------- card art (cards/00.webp … 47.webp, ids in the order above) ---------- */
+const cardImg = (c) => `cards/${String(c.id).padStart(2, '0')}.webp`;
 function cardHTML(c, cls = '') {
-  return `<div class="card ${cls}" data-id="${c.id}" title="${c.name}（${TYPE_LABEL[c.type]}）">${cardSVG(c)}</div>`;
+  return `<div class="card ${cls}" data-id="${c.id}" title="${c.name}（${TYPE_LABEL[c.type]}）">` +
+    `<img src="${cardImg(c)}" alt="${c.name}" draggable="false">` +
+    (c.type === 'hikari' ? '<span class="badge-hikari">光</span>' : '') +
+    `<span class="badge-month">${MONTH_NAMES[c.month - 1]}</span></div>`;
 }
+// 先読みして、札を描き直すたびに画像がちらつかないようにする
+const preloaded = CARDS.map((c) => { const i = new Image(); i.src = cardImg(c); return i; });
 const backHTML = () => '<div class="card back"></div>';
 
 /* ---------- yaku ---------- */

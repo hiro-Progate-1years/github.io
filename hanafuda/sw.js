@@ -1,6 +1,6 @@
 // 花札こいこい — オフライン用 Service Worker
 // ファイルを更新したら VERSION を上げると、次回起動時に新しい版へ切り替わります。
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = 'hanafuda-' + VERSION;
 const FILES = [
   './',
@@ -14,6 +14,7 @@ const FILES = [
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png',
+  ...Array.from({ length: 48 }, (_, i) => `./cards/${String(i).padStart(2, '0')}.webp`),
 ];
 
 self.addEventListener('install', (e) => {
