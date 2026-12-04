@@ -885,39 +885,15 @@ function clearSave() {
 }
 
 /* =========================================================
- *  オンライン対戦 (PeerJS / WebRTC P2P)
+ *  オンライン対戦（relay.js の中継方式）
  *  部屋を作った側(ホスト)がゲームを進行し、相手(ゲスト)には
  *  見てよい情報だけを送る。ゲストは操作を送り返すだけ。
  * ========================================================= */
-const PEER_PREFIX = 'hanafuda-koikoi-v1-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const genCode = () => Array.from({ length: 6 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
 const normCode = (s) => (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-function peerOptions() {
-  // テスト用: ?peerhost=127.0.0.1&peerport=9000 で自前のPeerServerを使う
-  const q = new URLSearchParams(location.search);
-  if (!q.get('peerhost')) return { debug: 0 };
-  return { host: q.get('peerhost'), port: +q.get('peerport') || 9000, path: q.get('peerpath') || '/', secure: q.get('peersecure') === '1', debug: 0 };
-}
-
-let peerLib = null;
-function loadPeer() {
-  if (window.Peer) return Promise.resolve();
-  if (!peerLib) {
-    peerLib = new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = 'vendor/peerjs.min.js';
-      s.onload = resolve;
-      s.onerror = () => { peerLib = null; reject(new Error('load')); };
-      document.head.appendChild(s);
-    });
-  }
-  return peerLib;
-}
-
 const NET = {
-  peer: null,
   conn: null,
   role: null,
   seq: 0,
@@ -944,20 +920,21 @@ const NET = {
     conn.on('data', (d) => { this.lastSeen = Date.now(); onNetData(d); });
     conn.on('close', () => onDisconnect());
     conn.on('error', () => onDisconnect());
-    conn.on('open', () => {
+    const beat = () => {
       this.lastSeen = Date.now();
       clearInterval(this.timer);
       this.timer = setInterval(() => {
         this.send({ t: 'ping' });
         if (Date.now() - this.lastSeen > 45000) onDisconnect();
       }, 4000);
-    });
+    };
+    if (conn.open) beat(); else conn.on('open', beat);
   },
   close() {
     this.closing = true;
     clearInterval(this.timer);
     try { this.conn && this.conn.close(); } catch (e) { /* ignore */ }
-    try { this.peer && this.peer.destroy(); } catch (e) { /* ignore */ }
+
   },
 };
 
@@ -1048,28 +1025,21 @@ async function hostFlow() {
   ]);
   if (rounds === 'back' || rounds === undefined) return showTitle();
   modal('<h2>準備中…</h2><p>部屋を作っています</p>', [{ label: 'やめる', value: 'cancel', alt: true }]).then((v) => { if (v === 'cancel') toTitle(); });
-  try { await loadPeer(); } catch (e) { return netError('通信ライブラリを読み込めませんでした。インターネット接続を確認してください。'); }
-
-  const open = (code) => {
-    const peer = new Peer(PEER_PREFIX + code, peerOptions());
-    NET.peer = peer;
-    peer.on('open', () => showRoom(code));
-    peer.on('error', (e) => {
-      if (e.type === 'unavailable-id') { peer.destroy(); open(genCode()); }
-      else if (!NET.conn || !NET.conn.open) netError('サーバーに接続できませんでした。（' + e.type + '）');
-    });
-    peer.on('disconnected', () => { if (!NET.conn && !NET.closing) peer.reconnect(); });
-    peer.on('connection', (conn) => {
-      if (NET.conn) { conn.on('open', () => conn.close()); return; } // 満員
-      NET.attach(conn, 'host');
-      conn.on('open', () => {
-        MODE = 'host';
-        closeModal();
-        startMatch(rounds);
-      });
-    });
-  };
-  open(genCode());
+  let room;
+  try {
+    room = await relayHost();
+  } catch (e) {
+    return netError('対戦サーバーにつながりませんでした。インターネット接続を確認して、もう一度お試しください。');
+  }
+  if (NET.closing) return;
+  const { code, conn } = room;
+  NET.attach(conn, 'host');
+  conn.on('open', () => {
+    MODE = 'host';
+    closeModal();
+    startMatch(rounds);
+  });
+  showRoom(code);
 }
 
 function showRoom(code) {
@@ -1123,24 +1093,18 @@ async function joinFlow(prefill) {
     return joinFlow();
   }
   modal(`<h2>接続中…</h2><p>部屋 <b>${code}</b> に入っています</p>`, [{ label: 'やめる', value: 'cancel', alt: true }]).then((v) => { if (v === 'cancel') toTitle(); });
-  try { await loadPeer(); } catch (e) { return netError('通信ライブラリを読み込めませんでした。インターネット接続を確認してください。'); }
-
   MODE = 'guest';
-  const peer = new Peer(peerOptions());
-  NET.peer = peer;
-  const timeout = setTimeout(() => {
-    if (!NET.conn || !NET.conn.open) netError('接続できませんでした。部屋番号を確認するか、もう一度お試しください。');
-  }, 20000);
-  peer.on('open', () => {
-    const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
-    NET.attach(conn, 'guest');
-    conn.on('open', () => { clearTimeout(timeout); NET.send({ t: 'hello' }); });
-  });
-  peer.on('error', (e) => {
-    clearTimeout(timeout);
-    if (e.type === 'peer-unavailable') netError(`部屋 <b>${code}</b> が見つかりませんでした。部屋番号を確認してください。`);
-    else if (!NET.conn || !NET.conn.open) netError('サーバーに接続できませんでした。（' + e.type + '）');
-  });
+  let conn;
+  try {
+    conn = await relayJoin(code);
+  } catch (e) {
+    if (e && e.type === 'peer-unavailable') return netError(`部屋 <b>${code}</b> が見つかりませんでした。<br>部屋番号が正しいか、相手が「対戦相手を待っています」の画面のままか確認してください。`);
+    if (e && e.type === 'room-full') return netError(`部屋 <b>${code}</b> はもう満員です。`);
+    return netError('対戦サーバーにつながりませんでした。インターネット接続を確認して、もう一度お試しください。');
+  }
+  if (NET.closing) { conn.close(); return; }
+  NET.attach(conn, 'guest');
+  NET.send({ t: 'hello' });
 }
 
 function netError(text) {
