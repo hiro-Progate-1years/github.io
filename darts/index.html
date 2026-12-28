@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ダーツゲーム</title>
+<meta name="claude:search" content="ブラウザで遊べるダーツゲーム。黄色い壁に掛かったダーツボードを長押しで狙い、輪が縮んだ瞬間に離して投げる。カウントアップ、301・501・701、クリケットに対応し、ひとり・CPU戦・ふたり対戦が選べる。Darts game, 01, count-up, cricket.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light;--wall:#f2b51d;--ink:#1d1a16;--paper:#fff6de;--line:#d9c999;--red:#c81f2b;--green:#0a7048;
+  --big:"Dela Gothic One","Hiragino Kaku Gothic StdN","Arial Black",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--wall);color:var(--ink);font:500 16px/1.5 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;
+  display:flex;flex-direction:column;overflow:hidden}
+[hidden]{display:none!important}
+#stage{position:relative;flex:1 1 0;min-height:220px;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas:focus-visible{outline:3px solid var(--ink);outline-offset:-5px}
+h1{position:absolute;left:16px;top:10px;margin:0;font:400 22px/1.1 var(--big);pointer-events:none}
+#mute{position:absolute;right:10px;top:6px}
+#call{position:absolute;left:14px;bottom:18px;transform:rotate(-4deg);background:var(--paper);color:var(--red);
+  font:400 clamp(22px,6vmin,46px)/1.1 var(--big);padding:.3em .5em;white-space:nowrap;pointer-events:none;box-shadow:6px 6px 0 var(--ink);opacity:0}
+#call.on{animation:pop 1.3s both}
+@keyframes pop{0%{opacity:0;scale:.6}12%{opacity:1;scale:1.08}20%,80%{opacity:1;scale:1}100%{opacity:0;scale:1}}
+#panel{flex:none;background:var(--paper);padding:14px 16px max(14px,env(safe-area-inset-bottom));max-height:62%;overflow-y:auto}
+button{font:inherit;font-weight:700;color:inherit;background:none;border:2px solid var(--ink);border-radius:6px;min-height:44px;padding:4px 12px;cursor:pointer}
+button:focus-visible,input:focus-visible+span{outline:3px solid var(--green);outline-offset:2px}
+.go{background:var(--red);border-color:var(--red);color:#fff;font:400 20px/1.2 var(--big);width:100%;min-height:54px}
+#start{position:sticky;bottom:0;box-shadow:0 14px 0 var(--paper),0 -8px 0 var(--paper)}
+fieldset{border:0;padding:0;margin:0 0 10px}
+legend{padding:0;font-weight:700;font-size:14px;margin-bottom:3px}
+.opts{display:flex;border:2px solid var(--ink);border-radius:6px;overflow:hidden}
+.opts label{flex:1 1 auto;position:relative;cursor:pointer}
+.opts label+label{border-left:2px solid var(--ink)}
+.opts input{position:absolute;opacity:0}
+.opts span{display:grid;place-items:center;min-height:42px;padding:0 4px;font-size:clamp(13px,3.6vw,16px);font-weight:700;white-space:nowrap}
+.opts input:checked+span{background:var(--ink);color:var(--paper)}
+.opts input:focus-visible+span{outline-offset:-5px;outline-color:var(--wall)}
+.note{margin:0 0 10px;font-size:14px}
+.head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;font-weight:700}
+.head button{font-size:14px}
+#players{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.p{container-type:inline-size;padding:8px 12px;border:2px solid var(--line);border-radius:6px}
+.p.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.p b{display:block;font:400 clamp(30px,28cqi,64px)/1.05 var(--big);font-variant-numeric:tabular-nums}
+.p small{font-size:13px}
+#slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:8px;margin-top:8px;align-items:center}
+#slots div{border-bottom:3px solid var(--ink);text-align:center;font:400 20px/38px var(--big);height:41px}
+#slots .hot{color:var(--red)}
+#slots p{margin:0;min-width:76px;text-align:right;font-weight:700}
+#hint{margin:8px 0 0;min-height:1.5em;font-weight:700;color:var(--green)}
+#marks{width:100%;border-collapse:collapse;margin-top:8px;text-align:center;table-layout:fixed}
+#marks th{font:400 15px/1.6 var(--big)}
+#marks td{border-top:1px solid var(--line);height:32px}
+#marks tr>:first-child{width:60px;text-align:left;font:700 13px/1.2 inherit;font-size:13px}
+#marks svg{width:22px;height:22px;display:block;margin:auto;fill:none;stroke:var(--red);stroke-width:3;stroke-linecap:round}
+#result h2{margin:0 0 4px;font:400 32px/1.15 var(--big)}
+#result ul{margin:8px 0 14px;padding:0;list-style:none}
+#result li{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:6px 0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+@media(min-width:800px),(orientation:landscape) and (max-height:520px){
+  body{flex-direction:row}
+  #stage{min-height:0}
+  #panel{width:clamp(300px,34vw,430px);max-height:none;display:flex;flex-direction:column;justify-content:safe center;padding:20px 24px}
+  h1{font-size:30px;left:24px;top:18px}
+  .opts.wrap{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){#call.on{animation-timing-function:steps(1)}}
+</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="cv" tabindex="0" role="application" aria-label="ダーツボード。矢印キーで狙い、スペースを押し続けて離すと投げます"></canvas>
+  <h1>ダーツ</h1>
+  <button id="mute" type="button">音 オン</button>
+  <div id="call" aria-hidden="true"></div>
+</main>
+<section id="panel" aria-label="ゲーム">
+  <form id="setup">
+    <p class="note"><b>長押しで狙い、輪が縮んだ瞬間に離す。</b>今すぐボードで練習できます。</p>
+    <fieldset><legend>ゲーム</legend><div class="opts" id="o-mode"></div></fieldset>
+    <fieldset><legend>対戦相手</legend><div class="opts" id="o-vs"></div></fieldset>
+    <fieldset><legend>手ブレ</legend><div class="opts" id="o-sway"></div></fieldset>
+    <fieldset id="f-out"><legend>01の上がり方</legend><div class="opts" id="o-out"></div></fieldset>
+    <p class="note" id="desc"></p>
+    <button class="go" id="start">ゲーム開始</button>
+  </form>
+  <div id="play" hidden>
+    <div class="head"><span id="round"></span><button type="button" id="quit">やめる</button></div>
+    <div id="players"></div>
+    <table id="marks"></table>
+    <div id="slots"></div>
+    <p id="hint"></p>
+  </div>
+  <div id="result" hidden>
+    <h2 id="r-title"></h2>
+    <ul id="r-list"></ul>
+    <div class="two"><button class="go" type="button" id="again">もう一度</button><button type="button" id="menu">設定へ</button></div>
+  </div>
+  <p id="live" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>
+</section>
+<script>
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('darts.' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('darts.' + k, JSON.stringify(v)); } catch {} }
+};
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+
+/* ---------- ボードの寸法(mm)と判定 ---------- */
+const NUM = [20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+const R = { bull: 8, outer: 19, t1: 97, t2: 108, d1: 159, d2: 170, board: 212 };
+
+function hitAt(x, y) {
+  const r = Math.hypot(x, y);
+  if (r <= R.bull) return { n: 25, m: 2, pts: 50, label: 'BULL' };
+  if (r <= R.outer) return { n: 25, m: 1, pts: 25, label: '25' };
+  if (r > R.d2) return { n: 0, m: 0, pts: 0, label: 'OUT' };
+  const a = (Math.atan2(x, -y) * 180 / Math.PI + 369) % 360;
+  const n = NUM[Math.floor(a / 18)];
+  const m = r >= R.d1 ? 2 : r >= R.t1 && r <= R.t2 ? 3 : 1;
+  return { n, m, pts: n * m, label: ['', '', 'D', 'T'][m] + n };
+}
+function aimAt(n, m) {
+  if (n === 25) return m === 2 ? [0, 0] : [0, -14];
+  const a = NUM.indexOf(n) * Math.PI / 10;
+  const r = m === 3 ? (R.t1 + R.t2) / 2 : m === 2 ? (R.d1 + R.d2) / 2 : 134;
+  return [Math.sin(a) * r, -Math.cos(a) * r];
+}
+
+/* ---------- 上がり目(最少本数で、狙いやすい順) ---------- */
+const TARGETS = [];
+for (let n = 20; n; n--) TARGETS.push({ n, m: 1, pts: n, cost: 1 }, { n, m: 2, pts: n * 2, cost: 3 }, { n, m: 3, pts: n * 3, cost: 3.2 });
+TARGETS.push({ n: 25, m: 1, pts: 25, cost: 4 }, { n: 25, m: 2, pts: 50, cost: 4 });
+const tname = t => t.n === 25 ? (t.m === 2 ? 'BULL' : '25') : ['', '', 'D', 'T'][t.m] + t.n;
+function checkout(score, darts, dbl) {
+  const last = {};
+  for (const t of TARGETS) {
+    if (dbl && t.m !== 2) continue;
+    const c = t.cost - (dbl && [40, 32, 16, 8].includes(t.pts) ? .5 : 0);
+    if (!last[t.pts] || c < last[t.pts].c) last[t.pts] = { t, c };
+  }
+  if (last[score]) return [last[score].t];
+  let best = null, bc = 99;
+  if (darts > 1) for (const a of TARGETS) {
+    const l = last[score - a.pts];
+    if (l && a.cost + l.c < bc) { bc = a.cost + l.c; best = [a, l.t]; }
+  }
+  if (best || darts < 3) return best;
+  for (const a of TARGETS) for (const b of TARGETS) {
+    const l = last[score - a.pts - b.pts];
+    if (l && a.cost + b.cost + l.c < bc) { bc = a.cost + b.cost + l.c; best = [a, b, l.t]; }
+  }
+  return best;
+}
+
+/* ---------- ルール ---------- */
+const CR = [20, 19, 18, 17, 16, 15, 25];
+const is01 = m => /^\d+$/.test(m);
+let G = null;
+
+function newGame(cfg) {
+  const names = { solo: ['あなた'], two: ['プレイヤー1', 'プレイヤー2'] }[cfg.vs] || ['あなた', 'CPU'];
+  const start = is01(cfg.mode) ? +cfg.mode : 0;
+  return {
+    cfg, turn: 0, round: 1, hits: [], over: false,
+    max: cfg.mode === 'up' ? 8 : cfg.mode === 'cricket' ? 20 : 0,
+    p: names.map((name, i) => ({ name, cpu: i === 1 && cfg.vs !== 'two', score: start, from: start, darts: 0, hitMarks: 0,
+      marks: Object.fromEntries(CR.map(n => [n, 0])) }))
+  };
+}
+/* 1投を反映。戻り値: null 続行 / 'bust' / 'win' */
+function apply(g, h) {
+  const p = g.p[g.turn];
+  if (!g.hits.length) p.from = p.score;
+  g.hits.push(h); p.darts++;
+  if (g.cfg.mode === 'up') { p.score += h.pts; return null; }
+  if (is01(g.cfg.mode)) {
+    const left = p.score - h.pts, dbl = g.cfg.out === 'double';
+    if (left < 0 || (dbl && (left === 1 || (left === 0 && h.m !== 2)))) { p.score = p.from; return 'bust'; }
+    p.score = left;
+    return left === 0 ? 'win' : null;
+  }
+  if (CR.includes(h.n)) {
+    const others = g.p.filter(q => q !== p);
+    const open = others.some(q => q.marks[h.n] < 3);
+    const close = Math.min(h.m, 3 - p.marks[h.n]);
+    const extra = open ? h.m - close : 0;
+    p.marks[h.n] += close; p.hitMarks += close + extra;
+    p.score += extra * h.n;
+    if (CR.every(n => p.marks[n] === 3) && others.every(q => p.score >= q.score)) return 'win';
+  }
+  return null;
+}
+/* 手番を進める。規定ラウンド終了なら true */
+function advance(g) {
+  g.hits = [];
+  if (++g.turn >= g.p.length) { g.turn = 0; if (g.max && g.round === g.max) return true; g.round++; }
+  return false;
+}
+function cpuTarget(g) {
+  const p = g.p[g.turn], left = 3 - g.hits.length;
+  if (is01(g.cfg.mode)) {
+    const dbl = g.cfg.out === 'double', c = p.score <= 180 && (checkout(p.score, left, dbl) || checkout(p.score, 3, dbl));
+    return c ? c[0] : { n: 20, m: 3 };
+  }
+  if (g.cfg.mode === 'cricket') {
+    const q = g.p[1 - g.turn];
+    const farm = p.score <= q.score && CR.find(n => p.marks[n] === 3 && q.marks[n] < 3);
+    const n = farm || CR.find(n => p.marks[n] < 3) || CR.find(n => q.marks[n] < 3) || 20;
+    return { n, m: n === 25 ? 2 : 3 };
+  }
+  return { n: 20, m: 3 };
+}
+
+/* ---------- 音 ---------- */
+let ac = null, muted = store.get('muted', false);
+function audio() { if (!muted) try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch {} }
+function thud() {
+  if (muted || !ac) return;
+  const b = ac.createBuffer(1, ac.sampleRate * .12, ac.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 4;
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = b; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = .9;
+  s.connect(f).connect(g).connect(ac.destination); s.start();
+}
+function tones(list, type = 'triangle') {
+  if (muted || !ac) return;
+  list.forEach((hz, i) => {
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * .09;
+    o.type = type; o.frequency.value = hz;
+    g.gain.setValueAtTime(.16, t); g.gain.exponentialRampToValueAtTime(.001, t + .28);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .3);
+  });
+}
+
+/* ---------- 描画 ---------- */
+const cv = $('cv'), cx = cv.getContext('2d');
+let W = 0, H = 0, S = 1, OX = 0, OY = 0, bg = null;
+let stuck = [], fly = null, aim = null, hold = null, busy = false, ghost = null, flash = null;
+const BIG = '"Dela Gothic One","Arial Black",sans-serif';
+
+function layout() {
+  const dpr = Math.min(devicePixelRatio || 1, 3);
+  W = cv.clientWidth; H = cv.clientHeight;
+  if (!W || !H) return;
+  cv.width = W * dpr; cv.height = H * dpr;
+  S = Math.min(W - 20, H - 24) / 2 / R.board; OX = W / 2; OY = H / 2;
+  bg = document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height;
+  const c = bg.getContext('2d'); c.scale(dpr, dpr);
+  paintBoard(c); kick();
+}
+function ringSeg(c, i, a, b, col) {
+  const s = (i * 18 - 99) * Math.PI / 180, e = s + Math.PI / 10;
+  c.beginPath(); c.arc(0, 0, b, s, e); c.arc(0, 0, a, e, s, true); c.closePath(); c.fillStyle = col; c.fill();
+}
+function disc(c, r, col) { c.beginPath(); c.arc(0, 0, r, 0, 7); c.fillStyle = col; c.fill(); }
+function paintBoard(c) {
+  c.fillStyle = '#f2b51d'; c.fillRect(0, 0, W, H);
+  c.save(); c.translate(OX, OY); c.scale(S, S);
+  // 左上からの明かりと、壁に落ちる影
+  c.save(); c.translate(-50, -50); disc(c, 330, '#f8c63f'); c.restore();
+  c.save(); c.translate(16, 20); disc(c, R.board, '#b97a0b'); c.restore();
+  disc(c, R.board, '#1b1917');
+  c.lineWidth = 3; c.strokeStyle = '#4a443c'; c.beginPath(); c.arc(0, 0, R.board - 2, Math.PI * .95, Math.PI * 1.6); c.stroke();
+  NUM.forEach((n, i) => {
+    const k = i % 2, base = k ? '#f3e4bd' : '#24211d', hot = k ? '#0b8152' : '#d5232f';
+    ringSeg(c, i, 0, R.d1, base); ringSeg(c, i, R.t1, R.t2, hot); ringSeg(c, i, R.d1, R.d2, hot);
+  });
+  disc(c, R.outer, '#0b8152'); disc(c, R.bull, '#d5232f');
+  // ワイヤー
+  c.strokeStyle = '#c9c5bb'; c.lineWidth = 1;
+  for (const r of [R.bull, R.outer, R.t1, R.t2, R.d1, R.d2]) { c.beginPath(); c.arc(0, 0, r, 0, 7); c.stroke(); }
+  for (let i = 0; i < 20; i++) {
+    const a = (i * 18 - 99) * Math.PI / 180;
+    c.beginPath(); c.moveTo(Math.cos(a) * R.outer, Math.sin(a) * R.outer); c.lineTo(Math.cos(a) * (R.d2 + 4), Math.sin(a) * (R.d2 + 4)); c.stroke();
+  }
+  c.fillStyle = '#fff6de'; c.font = '400 21px ' + BIG; c.textAlign = 'center'; c.textBaseline = 'middle';
+  NUM.forEach((n, i) => { const a = i * Math.PI / 10; c.fillText(n, Math.sin(a) * 191, -Math.cos(a) * 191 + 1); });
+  c.restore();
+}
+function drawDart(x, y, k, who, shadow) {
+  const c = cx;
+  c.save(); c.translate(OX + x * S, OY + y * S);
+  const u = Math.max(S, .75) * k; c.scale(u, u);
+  if (shadow) {
+    c.save(); c.rotate(-.05); c.fillStyle = 'rgba(0,0,0,.35)';
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(52, 40); c.lineTo(68, 46); c.lineTo(60, 58); c.lineTo(46, 44); c.fill(); c.restore();
+  }
+  c.rotate(.98);  // 針先が原点、羽根は右下
+  c.lineCap = 'round';
+  c.strokeStyle = '#e8e6e0'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 0); c.lineTo(12, 0); c.stroke();
+  const g = c.createLinearGradient(0, -4, 0, 4); g.addColorStop(0, '#f5efe0'); g.addColorStop(.5, '#b9a36b'); g.addColorStop(1, '#6d5a2c');
+  c.fillStyle = g; c.beginPath(); c.roundRect(11, -3.6, 24, 7.2, 3); c.fill();
+  c.fillStyle = '#5b4a24'; for (let i = 0; i < 4; i++) c.fillRect(17 + i * 4, -3.6, 1.2, 7.2);
+  c.fillStyle = '#2a2622'; c.fillRect(35, -1.6, 14, 3.2);
+  const [a, b] = who ? ['#2c6fd1', '#1b4a94'] : ['#ff5a36', '#b92f13'];
+  c.strokeStyle = '#fff6de'; c.lineWidth = 1;
+  for (const s of [-1, 1]) {
+    c.fillStyle = s < 0 ? a : b;
+    c.beginPath(); c.moveTo(46, 0); c.lineTo(54, s * 12); c.lineTo(70, s * 12); c.lineTo(66, 0); c.closePath(); c.fill(); c.stroke();
+  }
+  c.restore();
+}
+const DIFF = { easy: { sway: 4, lo: 3, hi: 24, T: 1.7 }, mid: { sway: 7, lo: 4, hi: 32, T: 1.35 }, hard: { sway: 12, lo: 5, hi: 40, T: 1.05 } };
+function holdState(now) {
+  const d = DIFF[cfg.sway], t = (now - hold.t0) / 1000;
+  return {
+    x: aim.x + d.sway * (Math.sin(t * 1.9 + hold.p) + .5 * Math.sin(t * 3.7)) / 1.5,
+    y: aim.y + d.sway * (Math.cos(t * 1.6 + hold.p) + .5 * Math.sin(t * 4.3 + 1)) / 1.5,
+    r: d.lo + (d.hi - d.lo) * (.5 + .5 * Math.cos(t * 2 * Math.PI / d.T))
+  };
+}
+function reticle(x, y, r) {
+  const c = cx, px = OX + x * S, py = OY + y * S;
+  for (const [col, w] of [['#1d1a16', 5], ['#fff', 2.5]]) {
+    c.strokeStyle = col; c.lineWidth = w;
+    if (r) { c.beginPath(); c.arc(px, py, Math.max(r * S, 2), 0, 7); c.stroke(); }
+    c.beginPath();
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.moveTo(px + dx * 4, py + dy * 4); c.lineTo(px + dx * 13, py + dy * 13); }
+    c.stroke();
+  }
+}
+let raf = 0;
+function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+function frame(now) {
+  raf = 0; if (!bg) return;
+  if (keys.size && aim && !busy) {
+    const v = 1.3;
+    if (keys.has('ArrowLeft')) aim.x -= v; if (keys.has('ArrowRight')) aim.x += v;
+    if (keys.has('ArrowUp')) aim.y -= v; if (keys.has('ArrowDown')) aim.y += v;
+    const r = Math.hypot(aim.x, aim.y); if (r > 200) { aim.x *= 200 / r; aim.y *= 200 / r; }
+  }
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.drawImage(bg, 0, 0);
+  const dpr = cv.width / W; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (flash) paintFlash();
+  for (const d of stuck) drawDart(d.x, d.y, 1, d.who, true);
+  if (fly) {
+    const t = Math.min(1, (now - fly.t0) / fly.ms), e = 1 - (1 - t) ** 2;
+    const sx = 40, sy = (H - OY) / S + 60, k = 1 + 2.6 * (1 - e);
+    drawDart(sx + (fly.x - sx) * e, sy + (fly.y - sy) * e - 60 * Math.sin(Math.PI * t), k, fly.who, false);
+    if (t >= 1) { const f = fly; fly = null; land(f); }
+  } else if (hold && aim) { const h = holdState(now); reticle(h.x, h.y, h.r); }
+  else if (ghost) reticle(ghost.x, ghost.y, 10);
+  else if (aim && aim.show && !busy) reticle(aim.x, aim.y, 0);
+  if (fly || hold || keys.size) kick();
+}
+function paintFlash() {
+  const h = flash; cx.save(); cx.translate(OX, OY); cx.scale(S, S); cx.globalAlpha = .55;
+  if (h.n === 25) disc(cx, h.m === 2 ? R.bull : R.outer, '#fff');
+  else if (h.n) {
+    const i = NUM.indexOf(h.n), segs = h.m === 3 ? [[R.t1, R.t2]] : h.m === 2 ? [[R.d1, R.d2]] : [[R.outer, R.t1], [R.t2, R.d1]];
+    for (const [a, b] of segs) ringSeg(cx, i, a, b, '#ffd84a');
+  }
+  cx.restore();
+}
+
+/* ---------- 投げる ---------- */
+let timers = [];
+const later = (f, ms) => timers.push(setTimeout(f, ms));
+const myTurn = () => !busy && !fly && (!G || (!G.over && !G.p[G.turn].cpu));
+function throwAt(x, y) {
+  busy = true; aim && (aim.show = false);
+  fly = { x, y, who: G ? G.turn : 0, t0: performance.now(), ms: calm.matches ? 1 : 260 }; kick();
+}
+function release() {
+  if (!hold) return;
+  const h = holdState(performance.now()); hold = null;
+  if (Math.hypot(aim.x, aim.y) > 240) { kick(); return; }   // ボードの外で離したら投げ直し
+  const a = Math.random() * 7, r = h.r * Math.random();
+  throwAt(h.x + Math.cos(a) * r, h.y + Math.sin(a) * r);
+}
+function land(f) {
+  const h = hitAt(f.x, f.y);
+  stuck.push(f); flash = h; thud();
+  later(() => { flash = null; kick(); }, 380);
+  if (h.n === 25) tones(h.m === 2 ? [523, 784, 1047] : [523, 784]);
+  else if (h.m === 3) tones([440, 554, 659]); else if (h.m === 2) tones([440, 659]);
+  if (!G) {
+    call(h.label); practice.push(h);
+    if (stuck.length < 3) busy = false; else later(() => { stuck = []; practice = []; busy = false; kick(); }, 900);
+    kick(); return;
+  }
+  const res = apply(G, h), done = res || G.hits.length === 3;
+  $('live').textContent = `${G.p[G.turn].name} ${h.label}`;
+  render();
+  if (res === 'win') { call('上がり!'); tones([523, 659, 784, 1047, 1319]); later(() => finish(G.turn), 1500); }
+  else if (done) {
+    const award = res === 'bust' ? 'バースト' : awardFor(G.hits);
+    if (res === 'bust') tones([220, 165], 'sawtooth');
+    call(award || h.label);
+    later(next, award ? 1500 : 1100);
+  } else { call(h.label); busy = false; cpu(); }
+  kick();
+}
+let practice = [];
+function awardFor(hs) {
+  const s = hs.reduce((a, h) => a + h.pts, 0);
+  if (s === 180) return 'トン80!';
+  if (hs.every(h => h.n === 25)) return hs.every(h => h.m === 2) ? 'スリーインザブラック!' : 'ハットトリック!';
+  if (hs.every(h => h.m === 3 && h.n === hs[0].n)) return 'スリーインアベッド!';
+  if (G.cfg.mode === 'cricket') return '';
+  return s > 150 ? 'ハイトン!' : s >= 100 ? 'ロートン!' : '';
+}
+function next() {
+  stuck = []; busy = false;
+  if (advance(G)) {
+    const top = Math.max(...G.p.map(p => p.score)), w = G.p.filter(p => p.score === top);
+    return finish(w.length > 1 ? -1 : G.p.indexOf(w[0]));
+  }
+  render(); kick();
+  if (G.p.length > 1) call(G.p[G.turn].name);
+  cpu();
+}
+function cpu() {
+  if (!G || G.over || !G.p[G.turn].cpu) return;
+  busy = true;
+  later(() => {
+    const t = cpuTarget(G), [x, y] = aimAt(t.n, t.m), sd = { weak: 34, normal: 18, strong: 8 }[G.cfg.vs];
+    ghost = { x, y }; kick();
+    later(() => {
+      ghost = null;
+      const r = Math.sqrt(-2 * Math.log(1 - Math.random())) * sd, a = Math.random() * 2 * Math.PI;
+      let k = 1; if (r > 150) k = 150 / r;
+      throwAt(x + Math.cos(a) * r * k, y + Math.sin(a) * r * k);
+    }, 550);
+  }, 750);
+}
+function call(s) { const e = $('call'); e.textContent = s; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
+
+/* ---------- 画面 ---------- */
+const OPTS = {
+  mode: [['up', 'カウントアップ'], ['301', '301'], ['501', '501'], ['701', '701'], ['cricket', 'クリケット']],
+  vs: [['solo', 'ひとり'], ['weak', 'CPU弱'], ['normal', 'CPU中'], ['strong', 'CPU強'], ['two', 'ふたり']],
+  sway: [['easy', '小さい'], ['mid', 'ふつう'], ['hard', '大きい']],
+  out: [['single', 'どこでもOK'], ['double', 'ダブルで上がる']]
+};
+const cfg = { mode: 'up', vs: 'normal', sway: 'easy', out: 'single' };
+{ const s = store.get('cfg', {}); for (const k in OPTS) if (OPTS[k].some(o => o[0] === s[k])) cfg[k] = s[k]; }
+for (const k in OPTS) $('o-' + k).innerHTML = OPTS[k].map(([v, t]) =>
+  `<label><input type="radio" name="${k}" id="${k}-${v}" value="${v}"${cfg[k] === v ? ' checked' : ''}><span>${t}</span></label>`).join('');
+const modeName = m => OPTS.mode.find(o => o[0] === m)[1];
+/* 記録はルールと手ブレ設定ごとに分ける */
+const recKey = c => c.mode + (is01(c.mode) ? '.' + c.out : '') + '.' + c.sway;
+const unit = m => m === 'up' ? '点' : '本';
+function describe() {
+  const b = store.get('best', {})[recKey(cfg)];
+  $('desc').textContent = (cfg.mode === 'up' ? '8ラウンド24本の合計点を競います。'
+    : cfg.mode === 'cricket' ? '20〜15とブルを3回ずつ当てて閉じます。閉じた数字は相手が閉じるまで得点になります。'
+    : `${cfg.mode}点からぴったり0点を目指します。`) + (b ? ` 自己ベスト ${b}${unit(cfg.mode)}` : '');
+  $('f-out').hidden = !is01(cfg.mode);
+}
+$('setup').addEventListener('change', e => { cfg[e.target.name] = e.target.value; store.set('cfg', cfg); describe(); });
+function show(id) { for (const s of ['setup', 'play', 'result']) $(s).hidden = s !== id; $('panel').scrollTop = 0; }
+function reset() { timers.forEach(clearTimeout); timers = []; stuck = []; practice = []; fly = hold = ghost = flash = null; busy = false; $('call').classList.remove('on'); kick(); }
+function begin() { audio(); reset(); G = newGame({ ...cfg }); show('play'); render(); cv.focus({ preventScroll: true }); }
+function toMenu() { reset(); G = null; describe(); show('setup'); }
+$('setup').addEventListener('submit', e => { e.preventDefault(); begin(); });
+$('again').onclick = begin; $('menu').onclick = $('quit').onclick = toMenu;
+$('mute').onclick = () => { muted = !muted; store.set('muted', muted); label(); audio(); };
+function label() { $('mute').textContent = muted ? '音 オフ' : '音 オン'; }
+
+function rate(p) {
+  if (!p.darts) return '';
+  const c = G.cfg.mode;
+  if (c === 'cricket') return `1R平均 ${(p.hitMarks / p.darts * 3).toFixed(2)}マーク`;
+  return `1R平均 ${((c === 'up' ? p.score : +c - p.score) / p.darts * 3).toFixed(1)}点`;
+}
+const MARK = ['', '<path d="M5 19 19 5"/>', '<path d="M5 19 19 5M5 5l14 14"/>', '<path d="M7 17 17 7M7 7l10 10"/><circle cx="12" cy="12" r="10"/>'];
+function render() {
+  const g = G, m = g.cfg.mode, cp = g.p[g.turn];
+  $('round').textContent = `${modeName(m)} ラウンド ${g.round}${g.max ? ' / ' + g.max : ''}`;
+  $('players').innerHTML = g.p.map((p, i) => `<div class="p${i === g.turn ? ' on' : ''}">${p.name}<b>${p.score}</b><small>${rate(p) || '&nbsp;'}</small></div>`).join('');
+  $('marks').hidden = m !== 'cricket';
+  if (m === 'cricket') $('marks').innerHTML = '<tr><th></th>' + CR.map(n => `<th>${n === 25 ? 'B' : n}</th>`).join('') + '</tr>' +
+    g.p.map((p, i) => `<tr><td>${g.p.length > 1 ? (p.cpu ? 'CPU' : g.cfg.vs === 'two' ? 'P' + (i + 1) : p.name) : p.name}</td>` +
+      CR.map(n => `<td><svg viewBox="0 0 24 24" role="img" aria-label="${p.marks[n]}">${MARK[p.marks[n]]}</svg></td>`).join('') + '</tr>').join('');
+  $('slots').innerHTML = [0, 1, 2].map(i => { const h = g.hits[i]; return `<div class="${h && h.m > 1 ? 'hot' : ''}">${h ? h.label : ''}</div>`; }).join('') +
+    `<p>計 ${g.hits.reduce((a, h) => a + h.pts, 0)}</p>`;
+  let hint = '';
+  const left = 3 - g.hits.length;
+  if (is01(m) && left && cp.score && cp.score <= 180) {
+    const c = checkout(cp.score, left, g.cfg.out === 'double');
+    if (c) hint = '上がり目 ' + c.map(tname).join(' → ');
+  }
+  if (!hint && !cp.cpu && g.round === 1 && !g.hits.length) hint = '長押しで狙い、輪が縮んだら離す';
+  $('hint').textContent = hint;
+}
+function finish(w) {
+  const m = G.cfg.mode;
+  G.over = true; G.winner = w; reset(); busy = true;
+  const solo = G.p.length === 1, me = G.p[0];
+  let rec = '';
+  if (G.cfg.vs !== 'two') {   // 自分の記録だけ保存
+    const all = store.get('best', {}), k = recKey(G.cfg), v = m === 'up' ? me.score : me.darts;
+    const ok = m === 'up' || (w === 0 && (is01(m) ? me.score === 0 : CR.every(n => me.marks[n] === 3)));
+    if (ok && (!all[k] || (m === 'up' ? v > all[k] : v < all[k]))) { rec = all[k] ? '自己ベスト更新!' : '初記録'; all[k] = v; store.set('best', all); }
+  }
+  $('r-title').textContent = solo ? (m === 'up' ? `${me.score}点!` : m === 'cricket' && CR.some(n => me.marks[n] < 3) ? '時間切れ' : `${me.darts}本で上がり!`)
+    : w < 0 ? '引き分け' : `${G.p[w].name}の勝ち!`;
+  const rows = G.p.map(p => [p.name, `${p.score}点・${p.darts}本・${rate(p)}`]);
+  if (rec) rows.push(['記録', rec]);
+  $('r-list').innerHTML = rows.map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join('');
+  $('live').textContent = $('r-title').textContent;
+  busy = false; show('result');
+}
+
+/* ---------- 入力 ---------- */
+const keys = new Set();
+function point(e) {
+  const b = cv.getBoundingClientRect(), lift = e.pointerType === 'touch' ? 62 : 0;   // 指で隠れないよう照準を上へ
+  aim = { x: (e.clientX - b.left - OX) / S, y: (e.clientY - b.top - lift - OY) / S, show: e.pointerType === 'mouse' };
+}
+let pid = null;
+function press() { audio(); hold = { t0: performance.now(), p: Math.random() * 6 }; kick(); }
+cv.addEventListener('pointerdown', e => {
+  if (e.button || hold || !myTurn()) return;
+  e.preventDefault(); cv.focus({ preventScroll: true });
+  pid = e.pointerId; cv.setPointerCapture(pid); point(e); press();
+});
+cv.addEventListener('pointermove', e => { if (hold ? e.pointerId === pid : e.pointerType === 'mouse') { point(e); kick(); } });
+cv.addEventListener('pointerup', e => { if (e.pointerId === pid) { pid = null; if (hold) { point(e); release(); } } });
+cv.addEventListener('pointercancel', e => { if (e.pointerId === pid) { pid = null; hold = null; kick(); } });
+cv.addEventListener('pointerleave', () => { if (!hold && aim) { aim.show = false; kick(); } });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('keydown', e => {
+  if (e.key.startsWith('Arrow')) { e.preventDefault(); aim ??= { x: 0, y: 0 }; aim.show = true; keys.add(e.key); kick(); }
+  if (e.key === ' ') { e.preventDefault(); if (!e.repeat && !hold && myTurn()) { aim ??= { x: 0, y: 0 }; press(); } }
+  if (e.key === 'Escape' && hold) { hold = null; kick(); }
+});
+cv.addEventListener('keyup', e => { keys.delete(e.key); if (e.key === ' ' && pid === null) release(); });
+cv.addEventListener('blur', () => { keys.clear(); if (pid === null) hold = null; kick(); });
+
+/* ---------- 起動 ---------- */
+label(); describe();
+const boardRO = new ResizeObserver(layout); boardRO.observe(cv);
+document.fonts?.load('21px "Dela Gothic One"', '0123456789').then(layout, () => {});
+window.claude?.hot?.snapshot(() => ({ G }));
+function resume(d) {
+  if (!d?.G) return;
+  G = d.G; Object.assign(cfg, G.cfg);
+  if (G.over) return finish(G.winner ?? -1);
+  show('play'); render();
+  if (G.p.some(p => is01(G.cfg.mode) && p.score === 0)) finish(G.turn);
+  else if (G.hits.length === 3) next(); else cpu();
+}
+if (window.claude?.hot?.ready) window.claude.hot.ready(resume); else resume(window.claude?.hot?.data);
+</script>
+</body>
+</html>
