@@ -3,17 +3,68 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>花札こいこい</title>
-  <meta http-equiv="refresh" content="0; url=hanafuda/">
-  <link rel="canonical" href="hanafuda/">
+  <title>花札とダーツ</title>
+  <meta name="description" content="ブラウザで遊べる花札こいこいとダーツ。">
+  <!-- 以前の「トップ=花札」で配られた ?room= などの付いたURLは、花札へそのまま渡す -->
+  <script>if (location.search || location.hash) location.replace('hanafuda/' + location.search + location.hash);</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@700&display=swap">
   <style>
-    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-           background: #1d4d34; color: #f6f1e3; font-family: sans-serif; text-align: center; }
-    a { color: #e8c46a; font-size: 20px; }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body { margin: 0; font: 700 16px/1.5 "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", sans-serif; }
+    h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+    main { min-height: 100%; display: grid; grid-template-rows: 1fr 1fr; }
+    a { position: relative; min-height: 270px; overflow: hidden; padding: 24px; color: inherit; text-decoration: none;
+        display: flex; flex-direction: column; justify-content: flex-end; }
+    a:focus-visible { outline: 5px solid #fff; outline-offset: -10px; }
+    h2 { margin: 0; font: 400 clamp(32px, 9vw, 60px)/1.1 "Dela Gothic One", "Arial Black", sans-serif; }
+    p { margin: 4px 0 0; }
+    .hana { background: #1d4d34; color: #f6f1e3; }
+    .darts { background: #f2b51d; color: #1d1a16; }
+    .art { position: absolute; transition: transform .25s; }
+    a:hover .art { transform: scale(1.04); }
+    .fan { left: 50%; top: 24px; width: 0; }
+    .fan img { position: absolute; width: clamp(92px, 15vh, 190px); height: auto; border-radius: 6px; box-shadow: 5px 6px 0 #113322;
+               left: 0; margin-left: calc(clamp(92px, 15vh, 190px) / -2); transform-origin: 50% 130%; }
+    .fan img:nth-child(1) { transform: rotate(-24deg); }
+    .fan img:nth-child(3) { transform: rotate(24deg); }
+    svg.art { right: -40px; top: -40px; width: clamp(240px, 40vh, 560px); }
+    @media (min-width: 700px) {
+      main { grid-template: 1fr / 1fr 1fr; }
+      a { padding: 40px; }
+      .fan { top: 16vh; }
+      .fan img { width: clamp(120px, 14vw, 230px); margin-left: calc(clamp(120px, 14vw, 230px) / -2); }
+      svg.art { width: min(46vw, 75vh); top: 4vh; right: 2vw; }
+    }
+    @media (prefers-reduced-motion: reduce) { .art { transition: none; } }
   </style>
 </head>
 <body>
-  <p>花札こいこいを開いています…<br><br><a href="hanafuda/">開かない場合はこちら</a></p>
-  <script>location.replace('hanafuda/' + location.search + location.hash);</script>
+  <main>
+    <h1>花札とダーツ</h1>
+    <a class="hana" href="hanafuda/">
+      <div class="art fan"><img src="hanafuda/cards/00.webp" width="200" height="250" alt=""><img src="hanafuda/cards/08.webp" width="200" height="250" alt=""><img src="hanafuda/cards/28.webp" width="200" height="250" alt=""></div>
+      <h2>花札こいこい</h2>
+      <p>CPUやオンラインで対戦</p>
+    </a>
+    <a class="darts" href="darts/">
+      <svg class="art" id="board" viewBox="-112 -112 236 238" aria-hidden="true"></svg>
+      <h2>ダーツ</h2>
+      <p>カウントアップ、01、クリケット</p>
+    </a>
+  </main>
+  <script>
+    const pt = (r, a) => `${(r * Math.sin(a)).toFixed(2)} ${(-r * Math.cos(a)).toFixed(2)}`;
+    const w = Math.PI / 20;
+    const seg = (i, r, col) => { const a = i * 2 * w; return `<path fill="${col}" d="M0 0L${pt(r, a - w)}A${r} ${r} 0 0 1 ${pt(r, a + w)}Z"/>`; };
+    const ring = (r, a, b) => Array.from({ length: 20 }, (_, i) => seg(i, r, i % 2 ? b : a)).join('');
+    const hot = ['#d5232f', '#0b8152'], base = ['#24211d', '#f3e4bd'];
+    document.getElementById('board').innerHTML =
+      '<circle cx="9" cy="11" r="110" fill="#b97a0b"/><circle r="110" fill="#1b1917"/>' +
+      ring(90, ...hot) + ring(83, ...base) + ring(57, ...hot) + ring(51, ...base) +
+      '<circle r="10" fill="#0b8152"/><circle r="4.5" fill="#d5232f"/>';
+  </script>
 </body>
 </html>
