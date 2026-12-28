@@ -307,27 +307,34 @@ function paintBoard(c) {
   NUM.forEach((n, i) => { const a = i * Math.PI / 10; c.fillText(n, Math.sin(a) * 191, -Math.cos(a) * 191 + 1); });
   c.restore();
 }
-function drawDart(x, y, k, who, shadow, rot = .98) {
-  const c = cx;
+/* 針先(x, y)から手前へ伸びるダーツを投影して描く。
+   rot=画面上で羽根が向く方向、tilt=1で真横から見た長さ、0で真後ろから見た姿 */
+const DOWN = Math.PI / 2, STUCK = .42, HAND = .86;
+function drawDart(x, y, k, who, shadow, rot = DOWN, tilt = STUCK) {
+  const c = cx, away = Math.sqrt(1 - tilt * tilt), near = d => 1 + d / 70 * .35 * away;   // 手前ほど大きい
+  const poly = (pts, col) => { c.fillStyle = col; c.beginPath(); pts.forEach(p => c.lineTo(p[0], p[1])); c.closePath(); c.fill(); };
   c.save(); c.translate(OX + x * S, OY + y * S);
   const u = Math.max(S, .75) * k; c.scale(u, u);
-  if (shadow) {
-    c.save(); c.rotate(-.05); c.fillStyle = 'rgba(0,0,0,.35)';
-    c.beginPath(); c.moveTo(0, 0); c.lineTo(52, 40); c.lineTo(68, 46); c.lineTo(60, 58); c.lineTo(46, 44); c.fill(); c.restore();
+  if (shadow) {   // 左上の明かりで、影は針先から右下へ伸びる
+    c.save(); c.rotate(.75); c.globalAlpha = .38;
+    poly([[0, -.6], [12, -1.5], [30, -3], [38, -9], [50, -9], [47, 0], [50, 9], [38, 9], [30, 3], [12, 1.5], [0, .6]], '#000'); c.restore();
   }
-  c.rotate(rot);  // 針先が原点。.98 で羽根が右下、π/2 で真下(手に持った向き)
-  c.lineCap = 'round';
-  c.strokeStyle = '#e8e6e0'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 0); c.lineTo(12, 0); c.stroke();
-  const g = c.createLinearGradient(0, -4, 0, 4); g.addColorStop(0, '#f5efe0'); g.addColorStop(.5, '#b9a36b'); g.addColorStop(1, '#6d5a2c');
-  c.fillStyle = g; c.beginPath(); c.roundRect(11, -3.6, 24, 7.2, 3); c.fill();
-  c.fillStyle = '#5b4a24'; for (let i = 0; i < 4; i++) c.fillRect(17 + i * 4, -3.6, 1.2, 7.2);
-  c.fillStyle = '#2a2622'; c.fillRect(35, -1.6, 14, 3.2);
-  const [a, b] = who ? ['#2c6fd1', '#1b4a94'] : ['#ff5a36', '#b92f13'];
-  c.strokeStyle = '#fff6de'; c.lineWidth = 1;
-  for (const s of [-1, 1]) {
-    c.fillStyle = s < 0 ? a : b;
-    c.beginPath(); c.moveTo(46, 0); c.lineTo(54, s * 12); c.lineTo(70, s * 12); c.lineTo(66, 0); c.closePath(); c.fill(); c.stroke();
+  c.rotate(rot);
+  const tube = (a, b, w, col) => { const p = w * near(a), q = w * near(b); poly([[a * tilt, -p], [b * tilt, -q], [b * tilt, q], [a * tilt, p]], col); };
+  tube(0, 12, .9, '#e8e6e0');
+  const g = c.createLinearGradient(0, -4, 0, 4); g.addColorStop(0, '#6d5a2c'); g.addColorStop(.45, '#cdb882'); g.addColorStop(1, '#f5efe0');
+  tube(11, 35, 3.6, g);
+  for (let i = 0; i < 4; i++) tube(16 + i * 4.5, 17.4 + i * 4.5, 3.6, '#5b4a24');
+  c.fillStyle = '#cdb882'; c.beginPath(); c.ellipse(35 * tilt, 0, 3.6 * near(35) * away, 3.6 * near(35), 0, 0, 7); c.fill();
+  tube(35, 50, 1.6, '#2a2622');
+  // 4枚羽根(X字)。奥の2枚から描く
+  const [lit, dim] = who ? ['#3f86ee', '#1b4a94'] : ['#ff6a45', '#b92f13'];
+  c.strokeStyle = '#fff6de'; c.lineWidth = .9; c.lineJoin = 'round';
+  for (const [v, h] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const at = (d, q) => [d * tilt - h * q * .71 * away * near(d), v * q * .71 * near(d)];
+    poly([at(47, 0), at(54, 15), at(70, 15), at(66, 0)], v === h ? lit : dim); c.stroke();
   }
+  c.fillStyle = '#fff6de'; c.beginPath(); c.arc(66 * tilt, 0, 1.5, 0, 7); c.fill();
   c.restore();
 }
 /* スワイプ: gain=速さが2倍になったとき着弾が上がる量(mm)、rnd=必ず残るばらつき(mm) */
@@ -365,19 +372,24 @@ function frame(now) {
   cx.setTransform(1, 0, 0, 1, 0, 0); cx.drawImage(bg, 0, 0);
   const dpr = cv.width / W; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (flash) paintFlash();
-  for (const d of stuck) drawDart(d.x, d.y, 1, d.who, true);
+  let shaking = false;
+  for (const d of stuck) {   // 刺さった直後だけ小さく震える
+    const t = (now - d.hit) / 1000, w = calm.matches || t > .4 ? 0 : Math.exp(-t * 11) * Math.sin(t * 75);
+    if (!calm.matches && t <= .4) shaking = true;
+    drawDart(d.x, d.y, 1, d.who, true, d.rot + w * .1, STUCK + w * .12);
+  }
   if (fly) {
     const t = Math.min(1, (now - fly.t0) / fly.ms), e = 1 - (1 - t) ** 2;
     const sx = fly.sx, sy = fly.sy, k = 1 + (HELD() - 1) * (1 - e);
-    drawDart(sx + (fly.x - sx) * e, sy + (fly.y - sy) * e - 25 * Math.sin(Math.PI * t), k, fly.who, false, Math.PI / 2 + (fly.lean || 0) * (1 - e) + (.98 - Math.PI / 2) * e);
+    drawDart(sx + (fly.x - sx) * e, sy + (fly.y - sy) * e - 25 * Math.sin(Math.PI * t), k, fly.who, false, DOWN + fly.lean + (fly.rot - DOWN - fly.lean) * e, HAND + (STUCK - HAND) * e);
     if (t >= 1) { const f = fly; fly = null; land(f); }
   } else if (hold && aim) { const h = holdState(now); reticle(h.x, h.y, h.r); }
   else if (G ? !G.over && G.hits.length < 3 && (myTurn() || cpuUp) : !busy) {
     if (kb && myTurn()) reticle(aim.x, aim.y, 0);
     const [hx, hy] = grip ? [grip.x, grip.y] : rest();   // 手に持っているダーツ
-    drawDart((hx - OX) / S, (hy - OY) / S, HELD(), G ? G.turn : 0, false, Math.PI / 2);
+    drawDart((hx - OX) / S, (hy - OY) / S, HELD(), G ? G.turn : 0, false, DOWN, HAND);
   }
-  if (fly || hold || keys.size) kick();
+  if (shaking || fly || hold || keys.size) kick();
 }
 function paintFlash() {
   const h = flash; cx.save(); cx.translate(OX, OY); cx.scale(S, S); cx.globalAlpha = .55;
@@ -393,9 +405,9 @@ function paintFlash() {
 let timers = [];
 const later = (f, ms) => timers.push(setTimeout(f, ms));
 const myTurn = () => !busy && !fly && (!G || (!G.over && !G.p[G.turn].cpu));
-function throwAt(x, y, sx = (rest()[0] - OX) / S, sy = (rest()[1] - OY) / S, lean = 0) {
+function throwAt(x, y, sx = (rest()[0] - OX) / S, sy = (rest()[1] - OY) / S, lean = Math.atan((x - sx) / Math.max(80, sy - y))) {
   busy = true; cpuUp = false;
-  fly = { x, y, sx, sy, lean, who: G ? G.turn : 0, t0: performance.now(), ms: calm.matches ? 1 : 260 }; kick();
+  fly = { x, y, sx, sy, lean, rot: DOWN + lean * .7 + (Math.random() - .5) * .2, who: G ? G.turn : 0, t0: performance.now(), ms: calm.matches ? 1 : 260 }; kick();
 }
 function release() {
   if (!hold) return;
@@ -431,7 +443,7 @@ function swipe(f, from, mouse) {
 let tip = '';
 function land(f) {
   const h = hitAt(f.x, f.y);
-  stuck.push(f); flash = h; thud();
+  f.hit = performance.now(); stuck.push(f); flash = h; thud();
   later(() => { flash = null; kick(); }, 380);
   if (h.n === 25) tones(h.m === 2 ? [523, 784, 1047] : [523, 784]);
   else if (h.m === 3) tones([440, 554, 659]); else if (h.m === 2) tones([440, 659]);
