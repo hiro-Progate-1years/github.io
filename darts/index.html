@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ダーツゲーム</title>
-<meta name="claude:search" content="ブラウザで遊べるダーツゲーム。黄色い壁に掛かったダーツボードを長押しで狙い、輪が縮んだ瞬間に離して投げる。カウントアップ、301・501・701、クリケットに対応し、ひとり・CPU戦・ふたり対戦が選べる。Darts game, 01, count-up, cricket.">
+<meta name="claude:search" content="ブラウザで遊べるダーツゲーム。黄色い壁に掛かったダーツボードを照準を動かして狙い、上へスワイプして投げる。カウントアップ、301・501・701、クリケットに対応し、ひとり・CPU戦・ふたり対戦が選べる。Darts game, 01, count-up, cricket.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
@@ -51,6 +51,7 @@ legend{padding:0;font-weight:700;font-size:14px;margin-bottom:3px}
 #slots div{border-bottom:3px solid var(--ink);text-align:center;font:400 20px/38px var(--big);height:41px}
 #slots .hot{color:var(--red)}
 #slots p{margin:0;min-width:76px;text-align:right;font-weight:700}
+#tip{color:var(--green);font-weight:700}
 #hint{margin:8px 0 0;min-height:1.5em;font-weight:700;color:var(--green)}
 #marks{width:100%;border-collapse:collapse;margin-top:8px;text-align:center;table-layout:fixed}
 #marks th{font:400 15px/1.6 var(--big)}
@@ -73,17 +74,17 @@ legend{padding:0;font-weight:700;font-size:14px;margin-bottom:3px}
 </head>
 <body>
 <main id="stage">
-  <canvas id="cv" tabindex="0" role="application" aria-label="ダーツボード。矢印キーで狙い、スペースを押し続けて離すと投げます"></canvas>
+  <canvas id="cv" tabindex="0" role="application" aria-label="ダーツボード。ドラッグで狙い、上へスワイプで投げます。キーボードは矢印キーで狙い、スペースを押し続けて離します"></canvas>
   <h1>ダーツ</h1>
   <button id="mute" type="button">音 オン</button>
   <div id="call" aria-hidden="true"></div>
 </main>
 <section id="panel" aria-label="ゲーム">
   <form id="setup">
-    <p class="note"><b>長押しで狙い、輪が縮んだ瞬間に離す。</b>今すぐボードで練習できます。</p>
+    <p class="note"><b>タップかドラッグで狙い、上へシュッとスワイプ。</b>まっすぐ、強すぎず弱すぎず。<span id="tip">今すぐ練習できます。</span></p>
     <fieldset><legend>ゲーム</legend><div class="opts" id="o-mode"></div></fieldset>
     <fieldset><legend>対戦相手</legend><div class="opts" id="o-vs"></div></fieldset>
-    <fieldset><legend>手ブレ</legend><div class="opts" id="o-sway"></div></fieldset>
+    <fieldset><legend>難しさ</legend><div class="opts" id="o-sway"></div></fieldset>
     <fieldset id="f-out"><legend>01の上がり方</legend><div class="opts" id="o-out"></div></fieldset>
     <p class="note" id="desc"></p>
     <button class="go" id="start">ゲーム開始</button>
@@ -240,7 +241,7 @@ function tones(list, type = 'triangle') {
 /* ---------- 描画 ---------- */
 const cv = $('cv'), cx = cv.getContext('2d');
 let W = 0, H = 0, S = 1, OX = 0, OY = 0, bg = null;
-let stuck = [], fly = null, aim = null, hold = null, busy = false, ghost = null, flash = null;
+let stuck = [], fly = null, aim = { x: 0, y: -102.5 }, grip = null, hold = null, busy = false, ghost = null, flash = null;
 const BIG = '"Dela Gothic One","Arial Black",sans-serif';
 
 function layout() {
@@ -305,6 +306,9 @@ function drawDart(x, y, k, who, shadow) {
   }
   c.restore();
 }
+/* スワイプ: spread=必ず残るばらつき(mm)、side=傾き1度あたりの横ズレ(mm)、power=強さが2倍/半分ずれたときの縦ズレ(mm) */
+const SWIPE = { easy: { spread: 10, side: .8, power: 28 }, mid: { spread: 14, side: 1.5, power: 48 }, hard: { spread: 19, side: 2.4, power: 75 } };
+/* キーボード: 輪の伸び縮み */
 const DIFF = { easy: { sway: 4, lo: 3, hi: 24, T: 1.7 }, mid: { sway: 7, lo: 4, hi: 32, T: 1.35 }, hard: { sway: 12, lo: 5, hi: 40, T: 1.05 } };
 function holdState(now) {
   const d = DIFF[cfg.sway], t = (now - hold.t0) / 1000;
@@ -340,12 +344,16 @@ function frame(now) {
   for (const d of stuck) drawDart(d.x, d.y, 1, d.who, true);
   if (fly) {
     const t = Math.min(1, (now - fly.t0) / fly.ms), e = 1 - (1 - t) ** 2;
-    const sx = 40, sy = (H - OY) / S + 60, k = 1 + 2.6 * (1 - e);
-    drawDart(sx + (fly.x - sx) * e, sy + (fly.y - sy) * e - 60 * Math.sin(Math.PI * t), k, fly.who, false);
+    const sx = fly.sx, sy = fly.sy, k = 1 + 1.2 * (1 - e);
+    drawDart(sx + (fly.x - sx) * e, sy + (fly.y - sy) * e - 25 * Math.sin(Math.PI * t), k, fly.who, false);
     if (t >= 1) { const f = fly; fly = null; land(f); }
   } else if (hold && aim) { const h = holdState(now); reticle(h.x, h.y, h.r); }
   else if (ghost) reticle(ghost.x, ghost.y, 10);
-  else if (aim && aim.show && !busy) reticle(aim.x, aim.y, 0);
+  else if (myTurn()) {
+    if (!grip?.fast) reticle(aim.x, aim.y, SWIPE[cfg.sway].spread);
+    const [hx, hy] = grip ? [grip.x, grip.y] : [W - 62, H - 74];   // 手に持っているダーツ
+    drawDart((hx - OX) / S, (hy - OY) / S, Math.max(1, 1.5 / Math.max(S, .75)), G ? G.turn : 0, false);
+  }
   if (fly || hold || keys.size) kick();
 }
 function paintFlash() {
@@ -362,17 +370,39 @@ function paintFlash() {
 let timers = [];
 const later = (f, ms) => timers.push(setTimeout(f, ms));
 const myTurn = () => !busy && !fly && (!G || (!G.over && !G.p[G.turn].cpu));
-function throwAt(x, y) {
-  busy = true; aim && (aim.show = false);
-  fly = { x, y, who: G ? G.turn : 0, t0: performance.now(), ms: calm.matches ? 1 : 260 }; kick();
+function throwAt(x, y, sx = 40, sy = (H - OY) / S + 60) {
+  busy = true;
+  fly = { x, y, sx, sy, who: G ? G.turn : 0, t0: performance.now(), ms: calm.matches ? 1 : 260 }; kick();
 }
 function release() {
   if (!hold) return;
   const h = holdState(performance.now()); hold = null;
-  if (Math.hypot(aim.x, aim.y) > 240) { kick(); return; }   // ボードの外で離したら投げ直し
   const a = Math.random() * 7, r = h.r * Math.random();
   throwAt(h.x + Math.cos(a) * r, h.y + Math.sin(a) * r);
 }
+/* 指の軌跡から最後の「はじき」を取り出す。上向きに速く動いていなければ null */
+const FAST = .35, BEST = 1.5;   // px/ms
+function readFlick(pts, upAt) {
+  const e = pts.length - 1;
+  if (e < 1 || upAt - pts[e].t > 90) return null;   // 止めてから離した
+  let i = e;
+  while (i && pts[i - 1].y - pts[i].y >= FAST * (pts[i].t - pts[i - 1].t)) i--;
+  const a = pts[i], b = pts[e], dx = b.x - a.x, up = a.y - b.y, v = Math.hypot(dx, up) / Math.max(b.t - a.t, 8);
+  if (up < 30 || Math.abs(dx) > up * 1.7 || v < .5) return null;
+  return { aim: a.aim, angle: Math.atan2(dx, up) * 180 / Math.PI, power: Math.log2(v / BEST) };
+}
+/* はじき方を着弾のズレに変える。少しの傾きと強弱は許容する */
+function swipeError(f, d) {
+  const slack = (v, z) => Math.sign(v) * Math.max(0, Math.abs(v) - z);
+  const side = slack(f.angle, 5), pow = slack(f.power, .6);
+  return { x: side * d.side, y: -pow * d.power, tip: Math.abs(pow) * 14 > Math.abs(side) ? (pow > 0 ? '強すぎて上へ' : '弱くて下へ') : side ? (side > 0 ? '右へそれた' : '左へそれた') : 'ナイススロー' };
+}
+function swipe(f, from) {
+  const d = SWIPE[cfg.sway], e = swipeError(f, d), a = Math.random() * 2 * Math.PI, r = d.spread * Math.random();
+  aim = { ...f.aim }; tip = e.tip;
+  throwAt(aim.x + e.x + Math.cos(a) * r, aim.y + e.y + Math.sin(a) * r, (from.x - OX) / S, (from.y - OY) / S);
+}
+let tip = '';
 function land(f) {
   const h = hitAt(f.x, f.y);
   stuck.push(f); flash = h; thud();
@@ -380,8 +410,8 @@ function land(f) {
   if (h.n === 25) tones(h.m === 2 ? [523, 784, 1047] : [523, 784]);
   else if (h.m === 3) tones([440, 554, 659]); else if (h.m === 2) tones([440, 659]);
   if (!G) {
-    call(h.label); practice.push(h);
-    if (stuck.length < 3) busy = false; else later(() => { stuck = []; practice = []; busy = false; kick(); }, 900);
+    call(h.label); if (tip) $('tip').textContent = tip;
+    if (stuck.length < 3) busy = false; else later(() => { stuck = []; busy = false; kick(); }, 900);
     kick(); return;
   }
   const res = apply(G, h), done = res || G.hits.length === 3;
@@ -396,7 +426,6 @@ function land(f) {
   } else { call(h.label); busy = false; cpu(); }
   kick();
 }
-let practice = [];
 function awardFor(hs) {
   const s = hs.reduce((a, h) => a + h.pts, 0);
   if (s === 180) return 'トン80!';
@@ -435,7 +464,7 @@ function call(s) { const e = $('call'); e.textContent = s; e.classList.remove('o
 const OPTS = {
   mode: [['up', 'カウントアップ'], ['301', '301'], ['501', '501'], ['701', '701'], ['cricket', 'クリケット']],
   vs: [['solo', 'ひとり'], ['weak', 'CPU弱'], ['normal', 'CPU中'], ['strong', 'CPU強'], ['two', 'ふたり']],
-  sway: [['easy', '小さい'], ['mid', 'ふつう'], ['hard', '大きい']],
+  sway: [['easy', 'やさしい'], ['mid', 'ふつう'], ['hard', 'むずかしい']],
   out: [['single', 'どこでもOK'], ['double', 'ダブルで上がる']]
 };
 const cfg = { mode: 'up', vs: 'normal', sway: 'easy', out: 'single' };
@@ -443,7 +472,7 @@ const cfg = { mode: 'up', vs: 'normal', sway: 'easy', out: 'single' };
 for (const k in OPTS) $('o-' + k).innerHTML = OPTS[k].map(([v, t]) =>
   `<label><input type="radio" name="${k}" id="${k}-${v}" value="${v}"${cfg[k] === v ? ' checked' : ''}><span>${t}</span></label>`).join('');
 const modeName = m => OPTS.mode.find(o => o[0] === m)[1];
-/* 記録はルールと手ブレ設定ごとに分ける */
+/* 記録はルールと難しさごとに分ける */
 const recKey = c => c.mode + (is01(c.mode) ? '.' + c.out : '') + '.' + c.sway;
 const unit = m => m === 'up' ? '点' : '本';
 function describe() {
@@ -455,8 +484,8 @@ function describe() {
 }
 $('setup').addEventListener('change', e => { cfg[e.target.name] = e.target.value; store.set('cfg', cfg); describe(); });
 function show(id) { for (const s of ['setup', 'play', 'result']) $(s).hidden = s !== id; $('panel').scrollTop = 0; }
-function reset() { timers.forEach(clearTimeout); timers = []; stuck = []; practice = []; fly = hold = ghost = flash = null; busy = false; $('call').classList.remove('on'); kick(); }
-function begin() { audio(); reset(); G = newGame({ ...cfg }); show('play'); render(); cv.focus({ preventScroll: true }); }
+function reset() { timers.forEach(clearTimeout); timers = []; stuck = []; fly = hold = grip = pid = ghost = flash = null; busy = false; $('call').classList.remove('on'); kick(); }
+function begin() { audio(); reset(); tip = ''; G = newGame({ ...cfg }); show('play'); render(); cv.focus({ preventScroll: true }); }
 function toMenu() { reset(); G = null; describe(); show('setup'); }
 $('setup').addEventListener('submit', e => { e.preventDefault(); begin(); });
 $('again').onclick = begin; $('menu').onclick = $('quit').onclick = toMenu;
@@ -486,8 +515,8 @@ function render() {
     const c = checkout(cp.score, left, g.cfg.out === 'double');
     if (c) hint = '上がり目 ' + c.map(tname).join(' → ');
   }
-  if (!hint && !cp.cpu && g.round === 1 && !g.hits.length) hint = '長押しで狙い、輪が縮んだら離す';
-  $('hint').textContent = hint;
+  if (!hint && !cp.cpu && g.round === 1 && !g.hits.length) hint = '狙いを決めて、上へスワイプ';
+  $('hint').textContent = [!cp.cpu && g.hits.length ? tip : '', hint].filter(Boolean).join(' / ');
 }
 function finish(w) {
   const m = G.cfg.mode;
@@ -510,29 +539,43 @@ function finish(w) {
 
 /* ---------- 入力 ---------- */
 const keys = new Set();
-function point(e) {
-  const b = cv.getBoundingClientRect(), lift = e.pointerType === 'touch' ? 62 : 0;   // 指で隠れないよう照準を上へ
-  aim = { x: (e.clientX - b.left - OX) / S, y: (e.clientY - b.top - lift - OY) / S, show: e.pointerType === 'mouse' };
-}
+const clampAim = (x, y) => { const k = Math.min(1, 200 / (Math.hypot(x, y) || 1)); return { x: x * k, y: y * k }; };
+const local = e => { const b = cv.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top, t: e.timeStamp }; };
 let pid = null;
 function press() { audio(); hold = { t0: performance.now(), p: Math.random() * 6 }; kick(); }
 cv.addEventListener('pointerdown', e => {
-  if (e.button || hold || !myTurn()) return;
-  e.preventDefault(); cv.focus({ preventScroll: true });
-  pid = e.pointerId; cv.setPointerCapture(pid); point(e); press();
+  if (e.button || hold || grip || !myTurn()) return;
+  e.preventDefault(); cv.focus({ preventScroll: true }); audio();
+  pid = e.pointerId; cv.setPointerCapture(pid);
+  const p = local(e); grip = { x: p.x, y: p.y, x0: p.x, y0: p.y, t0: p.t, aim: { ...aim }, pts: [{ ...p, aim: { ...aim } }], moved: false }; kick();
 });
-cv.addEventListener('pointermove', e => { if (hold ? e.pointerId === pid : e.pointerType === 'mouse') { point(e); kick(); } });
-cv.addEventListener('pointerup', e => { if (e.pointerId === pid) { pid = null; if (hold) { point(e); release(); } } });
-cv.addEventListener('pointercancel', e => { if (e.pointerId === pid) { pid = null; hold = null; kick(); } });
-cv.addEventListener('pointerleave', () => { if (!hold && aim) { aim.show = false; kick(); } });
+cv.addEventListener('pointermove', e => {
+  if (!grip || e.pointerId !== pid) return;
+  const p = local(e), last = grip.pts.at(-1);
+  if (p.x === last.x && p.y === last.y) return;
+  if (Math.hypot(p.x - grip.x0, p.y - grip.y0) > 8) grip.moved = true;
+  // 照準は指より少しゆっくり動かし、細かく合わせやすくする
+  aim = clampAim(aim.x + (p.x - last.x) * .6 / S, aim.y + (p.y - last.y) * .6 / S);
+  grip.fast = last.y - p.y >= FAST * (p.t - last.t);
+  grip.x = p.x; grip.y = p.y; grip.pts.push({ ...p, aim: { ...aim } }); kick();
+});
+cv.addEventListener('pointerup', e => {
+  if (!grip || e.pointerId !== pid) return;
+  const g = grip, p = local(e); grip = pid = null;
+  const f = readFlick(g.pts, p.t);
+  if (f) swipe(f, g);
+  else if (!g.moved) { const x = (p.x - OX) / S, y = (p.y - OY) / S; aim = Math.hypot(x, y) < R.board ? { x, y } : g.aim; }   // タップで照準を移す
+  kick();
+});
+cv.addEventListener('pointercancel', e => { if (e.pointerId === pid) { if (grip) aim = grip.aim; grip = pid = null; kick(); } });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('keydown', e => {
-  if (e.key.startsWith('Arrow')) { e.preventDefault(); aim ??= { x: 0, y: 0 }; aim.show = true; keys.add(e.key); kick(); }
-  if (e.key === ' ') { e.preventDefault(); if (!e.repeat && !hold && myTurn()) { aim ??= { x: 0, y: 0 }; press(); } }
+  if (e.key.startsWith('Arrow')) { e.preventDefault(); keys.add(e.key); kick(); }
+  if (e.key === ' ') { e.preventDefault(); if (!e.repeat && !hold && !grip && myTurn()) { tip = ''; press(); } }
   if (e.key === 'Escape' && hold) { hold = null; kick(); }
 });
-cv.addEventListener('keyup', e => { keys.delete(e.key); if (e.key === ' ' && pid === null) release(); });
-cv.addEventListener('blur', () => { keys.clear(); if (pid === null) hold = null; kick(); });
+cv.addEventListener('keyup', e => { keys.delete(e.key); if (e.key === ' ') release(); });
+cv.addEventListener('blur', () => { keys.clear(); hold = null; kick(); });
 
 /* ---------- 起動 ---------- */
 label(); describe();
